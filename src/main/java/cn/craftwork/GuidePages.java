@@ -1,7 +1,6 @@
 package cn.craftwork;
 
 import java.util.*;
-import org.bukkit.Material;
 import static cn.craftwork.Items.*;
 
 /** Generate the pages once per config change. The vanilla book has 114 by 128 text pixels. */
@@ -105,18 +104,18 @@ final class GuidePages {
         var lines=new ArrayList<String>();
         if(pages.isEmpty())lines.addAll(List.of("本卷的玩法暂未开放。",""));
         lines.addAll(List.of("手持指南右键翻阅。","另一本是《"+other+"》。","","/wf 查看帮助","/wf books 补领缺卷"));
-        if(c.recipes().keySet().stream().anyMatch(k->c.on(Settings.GROUPS.get(k))))lines.add("/wf recipes 查配方");
+        if(c.recipes().keySet().stream().anyMatch(c::recipeEnabled))lines.add("/wf recipes 查配方");
         lines.addAll(List.of("","服务器调整配方后，","随身指南也会更新。"));
         page(title+" · 备忘",lines);
     }
     private static String time(int seconds){
         return seconds%60==0?seconds/60+" 分钟":seconds+" 秒";
     }
-    private static String symbol(Material m,char fallback){
+    private static String symbol(String m,char fallback){
         return switch(m){
-            case WHEAT->"麦";case STICK->"棍";case RAW_IRON->"粗";case IRON_INGOT->"铁";
-            case COPPER_INGOT->"铜";case BARREL->"桶";case TORCH->"火";case EMERALD->"绿";
-            case GLOW_BERRIES->"果";default->String.valueOf(fallback);
+            case "WHEAT"->"麦";case "STICK"->"棍";case "RAW_IRON"->"粗";case "IRON_INGOT"->"铁";
+            case "COPPER_INGOT"->"铜";case "BARREL"->"桶";case "TORCH"->"火";case "EMERALD"->"绿";
+            case "GLOW_BERRIES"->"果";default->String.valueOf(fallback);
         };
     }
     private void recipe(String id,String title,String... steps){
@@ -129,7 +128,7 @@ final class GuidePages {
             for(char ch:row.toCharArray())icons.add(ch==' '?"空":symbol(r.keys().get(ch),ch));
             lines.add(" ".repeat(5+(3-row.length())*3)+icons);
         }
-        r.keys().forEach((ch,m)->lines.add(symbol(m,ch)+"＝"+name(m.name())+" × "+flat.chars().filter(x->x==ch).count()));
+        r.keys().forEach((ch,m)->lines.add(symbol(m,ch)+"＝"+name(m)+" × "+r.count(ch)));
         lines.add("");lines.addAll(List.of(steps));
         page(title,lines);
     }

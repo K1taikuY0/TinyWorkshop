@@ -1,4 +1,5 @@
 package cn.craftwork;
+import cn.craftwork.rules.Crafting;
 import cn.craftwork.rules.Breeding;
 
 import java.util.*;
@@ -13,7 +14,6 @@ import static net.kyori.adventure.text.format.NamedTextColor.*;
 
 final class Items {
     static final NamespacedKey ID=key("item"), NODE=key("station"), TRAIT=key("animal"), TROPHY=key("trophy");
-    static final Set<String> STATIONS=Set.of("farmer","miner","hammer","assembler","stall");
     static NamespacedKey key(String s){return new NamespacedKey("tinyworkshop",s);}
     static NamespacedKey at(String group,org.bukkit.block.Block b) {
         return key(group+"_"+(b.getX()&15)+"_"+b.getY()+"_"+(b.getZ()&15));
@@ -56,8 +56,7 @@ final class Items {
     }
     static ItemStack make(String id){return make(id,1);}
     static ItemStack make(String id,int amount){
-        Material m=switch(id){
-            case "farmer","miner","hammer","assembler","stall"->Material.BARREL;
+        Material m=Crafting.isStation(id)?Material.BARREL:switch(id){
             case "lamp"->Material.LANTERN;case "wand"->Material.BLAZE_ROD;case "magnet"->Material.FLINT;
             case "shaft"->Material.IRON_BARS;case "crown"->Material.CARVED_PUMPKIN;
             default->throw new IllegalArgumentException("未知物品 "+id);

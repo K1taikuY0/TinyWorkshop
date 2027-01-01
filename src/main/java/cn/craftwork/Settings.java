@@ -1,4 +1,5 @@
 package cn.craftwork;
+import cn.craftwork.rules.Crafting;
 import cn.craftwork.rules.Breeding;
 
 import java.io.File;
@@ -11,11 +12,11 @@ record Settings(Set<String> enabled,Set<String> worlds,boolean join,
     int limit,int wheatSeconds,int ironSeconds,int capacity,int upgrade,int maxLevel,
     int cycle,int stock,int coal,int light,int cooldown,
     double health,double damage,int rest,int timeout,int minY,int maxY,int mineralChance,
-    Breeding breeding,Map<String,Shape> recipes) {
+    Breeding breeding,Map<String,Crafting.Shape> recipes) {
 
-    record Shape(String[] rows,Map<Character,Material> keys) {}
-    static final Map<String,String> GROUPS=Map.of("farmer","helpers","miner","helpers","wand","magic",
-        "lamp","industry","hammer","industry","assembler","industry","stall","trade");
+    boolean recipeEnabled(String id) {
+        return Crafting.PRODUCTS.stream().anyMatch(p -> p.id().equals(id) && on(p.feature()));
+    }
     static final List<String> FEATURES=List.of("farm","helpers","industry","magic","boss","animals","trade","mining","gates");
     boolean on(String id) {return enabled.contains(id);}
     boolean in(World world){return worlds.isEmpty()||worlds.contains(world.getName());}
@@ -34,28 +35,14 @@ record Settings(Set<String> enabled,Set<String> worlds,boolean join,
         for(String result:Breeding.CROPS.subList(1,Breeding.CROPS.size()))
             inputs.put(result,y.getString("crosses."+result,""));
         var breeding=new Breeding(inputs,Settings::isItem);
-        Map<String,Shape> recipes=new LinkedHashMap<>();
-        Set<String> patterns=new HashSet<>();
-        for(String id:List.of("farmer","miner","lamp","wand","hammer","assembler","stall")){
-            String base="recipes."+id+".";
-            String[] shape=y.getStringList(base+"shape").toArray(String[]::new);
-            if(shape.length==0 || shape.length>3 || shape[0].isEmpty()||shape[0].length()>3)
-                throw new IllegalArgumentException("图案尺寸 "+id);
-            Map<Character,Material> keys=new LinkedHashMap<>();
-            StringBuilder flat=new StringBuilder();
-            for(String row:shape) {
-                if(row.length()!=shape[0].length()||row.isBlank())throw new IllegalArgumentException("图案不规则 "+id);
-                for(char letter:row.toCharArray()){
-                    if(letter==' '){flat.append(" ,");continue;}
-                    String mat=y.getString(base+"keys."+letter,"");
-                    if(!Character.isLetter(letter)||!isItem(mat))throw new IllegalArgumentException(id+" 材料有误 "+letter);
-                    keys.put(letter,Material.valueOf(mat));
-                    flat.append(mat).append(",");
-                }
-                flat.append("/");
-            }
-            if(!patterns.add(flat.toString()))throw new IllegalArgumentException("重复图案 "+id);
-            recipes.put(id,new Shape(shape,keys));
+        var recipes=new Crafting.Builder(Settings::isItem);
+        for(var product:Crafting.PRODUCTS){
+            String base="recipes."+product.id()+".";
+            var rows=y.getStringList(base+"shape");
+            var keys=new LinkedHashMap<Character,String>();
+            for(String row:rows)for(char ch:row.toCharArray())
+                if(Character.isLetter(ch))keys.put(ch,y.getString(base+"keys."+ch,""));
+            recipes.add(product.id(),rows,keys);
         }
         int minY=n(y,"mining.min-y",-2048,2048),maxY=n(y,"mining.max-y",-2048,2048);
         if(minY>maxY)throw new IllegalArgumentException("最低矿层不能高于最高矿层");
@@ -67,7 +54,7 @@ record Settings(Set<String> enabled,Set<String> worlds,boolean join,
           n(y,"industry.coal-uses",1,256),n(y,"magic.light-seconds",1,180),
           n(y,"magic.cooldown-seconds",1,60),n(y,"boss.health",5,500),
           n(y,"boss.damage",1,18),n(y,"boss.cooldown-seconds",1,3600),
-          n(y,"boss.timeout-seconds",30,600),minY,maxY,n(y,"mining.chance-percent",0,100),breeding,Collections.unmodifiableMap(recipes));
+          n(y,"boss.timeout-seconds",30,600),minY,maxY,n(y,"mining.chance-percent",0,100),breeding,recipes.build());
     }
     static boolean isItem(String s) {
         try { Material m=Material.valueOf(s);return !m.isAir()&&m.isItem(); }

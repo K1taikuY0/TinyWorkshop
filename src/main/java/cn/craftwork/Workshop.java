@@ -57,11 +57,11 @@ public class Workshop extends JavaPlugin implements Listener {
         List<ShapedRecipe> pending=new ArrayList<>();
         for(var entry:settings.recipes().entrySet()){
             String id=entry.getKey();
-            if(!settings.on(Settings.GROUPS.get(id)))continue;
+            if(!settings.recipeEnabled(id))continue;
             var pattern=entry.getValue();
             var recipe=new ShapedRecipe(key(id),make(id));
-            recipe.shape(pattern.rows());
-            pattern.keys().forEach((ch,material)->recipe.setIngredient(ch,material));
+            recipe.shape(pattern.pattern());
+            pattern.keys().forEach((ch,material)->recipe.setIngredient(ch,Material.valueOf(material)));
             pending.add(recipe);
         }
         clearRecipes();
@@ -181,10 +181,10 @@ public class Workshop extends JavaPlugin implements Listener {
             case "recipes"->{
                 msg(p,"工作台图案从上往下读，点号是空位，斜线换行。");
                 for(var e:cfg.recipes().entrySet()){
-                    if(!cfg.on(Settings.GROUPS.get(e.getKey())))continue;
+                    if(!cfg.recipeEnabled(e.getKey()))continue;
                     var r=e.getValue();
-                    StringBuilder sb=new StringBuilder(name(e.getKey())+"　"+String.join(" / ",r.rows()).replace(' ','·')+"　");
-                    r.keys().forEach((ch,m)->sb.append(ch).append("=").append(name(m.name())).append("  "));
+                    StringBuilder sb=new StringBuilder(name(e.getKey())+"　"+r.diagram()+"　");
+                    r.keys().forEach((ch,m)->sb.append(ch).append("=").append(name(m)).append("  "));
                     line(p,sb.toString());
                 }
             }
@@ -199,7 +199,7 @@ public class Workshop extends JavaPlugin implements Listener {
     }
     static void line(CommandSender p,String s){p.sendMessage(text(s,NamedTextColor.AQUA));}
     void kit(Player p){
-        for(String key:cfg.recipes().keySet())if(cfg.on(Settings.GROUPS.get(key)))give(p,make(key));
+        for(String key:cfg.recipes().keySet())if(cfg.recipeEnabled(key))give(p,make(key));
         if(cfg.on("mining")){give(p,make("magnet"));give(p,ItemStack.of(Material.IRON_PICKAXE));}
         if(cfg.on("gates")){give(p,ItemStack.of(Material.COPPER_BLOCK));give(p,ItemStack.of(Material.LODESTONE));}
         for(Material m:List.of(Material.WHEAT,Material.RAW_IRON,Material.IRON_INGOT,Material.COPPER_INGOT,Material.TORCH,Material.COAL))

@@ -1,4 +1,5 @@
 package cn.craftwork;
+import cn.craftwork.rules.Crafting;
 import cn.craftwork.rules.Breeding;
 import cn.craftwork.rules.Production;
 
@@ -83,7 +84,7 @@ final class Stations implements Listener {
             a.token=t;a.position=data.getString(s+"position","");a.product=data.getString(s+"product",a.product);
             a.level=data.getInt(s+"level",1);a.limit=data.getInt(s+"limit",0);
             a.charge=data.getInt(s+"charge",0);a.store=new Production.Stock(data.getInt(s+"stock",0),data.getLong(s+"tick",System.currentTimeMillis()));
-            if(!STATIONS.contains(a.kind)||a.level<1||a.store.count()<0||a.store.count()>512||(!a.product.equals("iron")&&!Breeding.CROPS.contains(a.product)))
+            if(!Crafting.isStation(a.kind)||a.level<1||a.store.count()<0||a.store.count()>512||(!a.product.equals("iron")&&!Breeding.CROPS.contains(a.product)))
                 throw new IOException("无效工位记录 "+t);
             if(!a.position.isEmpty()){
                 if(!a.position.matches("[0-9a-f-]{36}:-?[0-9]+:-?[0-9]+:-?[0-9]+")||where.put(a.position,a)!=null)throw new IOException("工位坐标冲突 "+t);
@@ -154,7 +155,7 @@ final class Stations implements Listener {
             if(!plugin.cfg.on("industry"))e.setCancelled(true);
             return;
         }
-        if(!STATIONS.contains(id)||e.getBlock().getType()!=Material.BARREL||!plugin.cfg.on(Settings.GROUPS.get(id))){
+        if(!Crafting.isStation(id)||e.getBlock().getType()!=Material.BARREL||!plugin.cfg.recipeEnabled(id)){
             e.setCancelled(true);return;
         }
         var p=e.getPlayer();
@@ -182,7 +183,7 @@ final class Stations implements Listener {
             else pd.remove(at("shaft",b));
             return;
         }
-        if(!STATIONS.contains(id)||!(b.getState() instanceof Barrel barrel))return;
+        if(!Crafting.isStation(id)||!(b.getState() instanceof Barrel barrel))return;
         long now=System.currentTimeMillis();
         var token=it.getPersistentDataContainer().get(LINK,PersistentDataType.STRING);
         Node a=token==null?new Node(id,e.getPlayer().getUniqueId(),now):all.get(token);
