@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>轻工坊 · 面板试玩</title>
+<style>
+:root{color-scheme:dark;--ink:#f6f5dc;--mute:#a4b5b0;--bg:#101c20;--mint:#8de8bf;--gold:#ffd576;--edge:#34474b;--plate:#19292d}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);font:15px/1.6 "Microsoft YaHei UI","PingFang SC",sans-serif;background-color:var(--bg);background-image:linear-gradient(#19292d 1px,transparent 1px),linear-gradient(90deg,#19292d 1px,transparent 1px);background-size:36px 36px}
+button,select{color:inherit;font:inherit;cursor:pointer;background:#22363a;border:1px solid #3d555a;border-radius:6px;padding:.43em .9em}
+button:hover,select:hover,button:focus-visible,select:focus-visible{border-color:var(--mint);outline:none;background:#28473f;color:white}
+main{max-width:1240px;margin:0 auto;padding:24px 3%}
+header,nav,.heading,.toolbar,.foot,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;margin-bottom:22px}.brand{display:flex;gap:14px;align-items:center}.logo{display:grid;place-items:center;background:var(--mint);color:#112720;width:47px;height:47px;clip-path:polygon(18% 0,82% 0,82% 10%,100% 10%,100% 90%,82% 90%,82% 100%,18% 100%,18% 90%,0 90%,0 10%,18% 10%);font-weight:900;font-size:22px}
+h1,h2,h3,p{margin:0}h1{font-size:22px;line-height:1.45;letter-spacing:.06em}small,.sub,footer,.tip{font-size:13px;color:var(--mute)}small,.mono{font-family:Consolas,monospace;letter-spacing:.03em}
+.tag{background:#213d35;color:var(--mint);padding:3px 10px;font-size:12px;font-weight:700;border-radius:4px}
+nav{gap:8px;margin:0 0 18px}nav button{font-size:14px}nav button.active{border-color:var(--mint);color:var(--mint);background:#213e35}
+.stage{display:grid;grid-template-columns:minmax(0,2.15fr) minmax(295px,1fr);gap:18px}
+section,aside{border:1px solid var(--edge);border-radius:10px;background:var(--plate);min-width:0;box-shadow:0 5px 0 #0b161a}
+section{padding:18px}.heading{margin-bottom:16px;justify-content:space-between}.heading h2{font-size:20px;line-height:1.4}.heading button{font-size:13px;padding:4px 12px}
+.grid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:5px;background:#101c20;border:5px solid #101c20;border-radius:6px}
+.cell,.empty{position:relative;aspect-ratio:1.12;border:1px solid #253537;border-radius:4px;min-width:0;display:flex;align-items:center;justify-content:center;flex-direction:column;background:#172529}
+.empty.deco{background:#1d3939;border-color:#1d4241}
+.cell{background:#30454a;border-color:#55676a #3b5155 #1e2e31 #55676a;box-shadow:inset 0 -3px 0 #1d3034;padding:0;color:#e6efec}
+.cell .short{font-size:clamp(10px,1.02vw,13px);white-space:nowrap;line-height:1.25;margin:3px 0 4px;max-width:100%;overflow:hidden}
+.glyph{font-weight:800;color:var(--mint);font-size:clamp(14px,1.6vw,21px);line-height:1.2;letter-spacing:.04em;text-shadow:0 2px 0 #101c20}
+.cell.key{background:#4b4330;border-color:#887545 #625533 #2a2c27 #887545}.key .glyph{color:var(--gold)}.cell.action:after{content:"";position:absolute;right:4px;top:4px;width:4px;height:4px;background:var(--mint)}
+.cell.locked{background:#202d32;border-color:#334248}.locked .glyph{color:#8a999a}
+.cell:hover,.cell.selected,.cell:focus-visible{background:#284a41;border-color:var(--mint);outline:1px solid var(--mint);z-index:2}
+.foot{margin-top:14px;justify-content:space-between}.foot span:before{content:"";display:inline-block;width:7px;height:7px;margin-right:7px;background:var(--mint)}
+aside{padding:22px;display:flex;flex-direction:column}
+aside h3{font-size:23px;line-height:1.45;margin:10px 0 14px;overflow-wrap:anywhere}
+aside small{color:var(--mint)}.desc{border-top:1px solid var(--edge);padding:14px 0;min-height:150px}.desc p{margin:0 0 10px;font-size:15px;color:#d3dfdf;overflow-wrap:anywhere}.desc p.good{color:#a2ecbd}.desc p.warn{color:#ffbc96}.desc p.go{color:var(--gold)}
+#notice{color:var(--gold);font-size:14px;margin:6px 0 12px}.primary{background:var(--mint);color:#142822;border:0;font-weight:bold;width:100%;padding:10px}.primary:hover{color:var(--ink)}
+aside .tech{margin-top:auto;padding-top:20px;font-size:12px;line-height:1.6;color:var(--mute);word-break:break-all}.tech b{color:#bcd7d0;font-weight:500}
+.toolbar{margin:20px 0 15px}.toolbar button{padding:4px 11px;font-size:13px}.toolbar strong{font-size:14px;color:var(--mint)}.toolbar select{max-width:100%;font-size:13px}
+footer{border-top:1px solid var(--edge);padding:12px 0 4px}.tip{color:var(--mute)}#reset{color:var(--mint)}
+@media(max-width:950px){.stage{grid-template-columns:1fr}aside{padding:16px}.desc{min-height:0}.cell{aspect-ratio:1.18}.glyph{font-size:18px}.cell .short{font-size:12px}.empty{aspect-ratio:1.18}.desc p{margin-bottom:4px}aside h3{font-size:19px;margin:5px 0 7px}.tech{display:none}}
+@media(max-width:600px){main{padding:12px 9px}header{gap:9px;margin-bottom:12px}.brand{gap:9px}h1{font-size:17px}.logo{height:34px;width:34px;font-size:17px}header .sub,.tag{display:none}button,select{font-size:13px}nav{gap:5px;margin-bottom:11px}nav button{font-size:12px;padding:5px 8px}section{padding:10px}.heading{gap:6px;margin-bottom:9px}.heading h2{font-size:16px}.heading button{font-size:12px}.grid{gap:2px;border-width:3px}.cell,.empty{aspect-ratio:.82}.cell .short{font-size:9px;max-width:100%;margin:3px 0 0}.cell .short.long{display:none}.glyph{font-size:14px}.cell.action:after{width:3px;height:3px;right:2px;top:2px}.foot{gap:5px;margin-top:9px}.foot .tip,.foot .sub{font-size:11px}.stage{gap:13px}aside{padding:12px 14px}.desc{padding:8px 0}.desc p{font-size:14px}.toolbar{gap:6px}.toolbar strong{width:100%}.toolbar select{width:100%}#reset{padding:5px 7px;font-size:12px}footer{font-size:12px}}
+@media(max-width:365px){.cell .short{display:none}.cell,.empty{aspect-ratio:.95}}
+</style>
+<main>
+<header><div class="brand"><div class="logo">坊</div><div><h1>轻工坊 · 面板试玩</h1><span class="sub">TinyWorkshop 0.2.0　/　Paper 26.3　/　原版客户端</span></div></div><div class="row"><span class="tag">离线预览</span><button id="reset">重新体验</button></div></header>
+<nav id="tabs"></nav>
+<div class="stage">
+<section>
+<div class="heading"><h2 id="title"></h2><div class="row"><button id="back">← 返回</button><button id="home">首页</button></div></div>
+<div class="grid" id="grid"></div>
+<div class="foot"><span class="sub">带绿点的格子可以切换页面</span><div class="tip">悬停看说明，手机先点选再查看</div></div>
+</section>
+<aside aria-live="polite"><small id="position"></small><h3 id="name"></h3><div class="desc" id="info"></div><div id="notice"></div><button id="enter" class="primary"></button><div class="tech"><b id="material"></b><div id="model"></div></div></aside>
+</div>
+<div class="toolbar" id="scene"><strong>现场查看</strong></div>
+<div class="toolbar"><strong>全部页面</strong><select id="pages" aria-label="跳转到指定页面"></select><div id="count" class="tip"></div></div>
+<footer>格子、名称、说明和示例库存取自本版插件离线测试。为便于辨认，网页用文字标记代替游戏物品图标。预览不会连接服务器、发放物品或修改存档。每日委托与计时以实际游戏为准。</footer>
+</main>
+<script>
+const pages=__PANELS__;
+const $=id=>document.getElementById(id), tags={home:'工坊首页',recipes:'工作台',helpers:'小人与仓库',farm:'田园杂交',industry:'自动工坊',magic:'微光灯路',adventure:'野外挑战',orders:'每日委托',awards:'里程碑'};
+const places={helper:'小麦小人',machine:'蒸汽锤',assembler:'装配机',market:'小摊',field:'麦田',kitchen:'空锅',pig:'小猪',wild:'野外图鉴',fire:'营火',lantern:'灯笼',altar:'召唤台',gates:'界门'};
+const shortcuts={starter:'开局',next:'目标',orders:'委托',lane_helpers:'小人',lane_farm:'田园',lane_industry:'工业',lane_magic:'微光',lane_adventure:'野外',recipes:'配方',recipe_farmer:'麦农',recipe_miner:'矿工',recipe_lamp:'矿灯',recipe_wand:'光杖',recipe_hammer:'锻锤',recipe_assembler:'装配',recipe_stall:'小摊',stations:'工位',collect:'收货',crops:'杂交',awards:'奖励',boss:'首领',gates:'界门',help:'说明',refresh:'刷新',home:'首页',back:'返回',close:'关闭',confirm:'确认',cancel:'取消',pin:'追踪',complete:'完成',missing:'缺灯',ward:'灯阵',line:'主轴',stock:'补货',steam:'供汽',blank:'空',gate_sea:'海',gate_forest:'林',gate_sky:'岛',mark:'灯笼',buy:'购买',return:'返程',result:'结果',prepare:'准备',action:'操作',collect_one:'收货',take:'收回',machine_status:'状态',storage:'开仓',upgrade:'升级',traits:'改良'};
+let key='home',seen=[],state={claimed:false,focus:''},chosen=-1;
+const touch=()=>matchMedia('(pointer:coarse)').matches||innerWidth<640;
+const home=()=>state.claimed?'ready':'home';
+function nextKey(i){
+ const cell=pages[key].slots[i],m=cell.model;
+ if(m==='menu_back')return 'back';
+ if(m==='menu_home'||m==='menu_close')return home();
+ if(key==='start'&&i===31)return 'ready';
+ if(key.startsWith('step_')&&m==='menu_pin')return home();
+ if((key==='home'||key==='ready')&&i===4&&state.focus)return state.focus;
+ if(state.claimed&&pages[key].to[i]==='recipe_farmer')return 'ready_recipe';
+ return pages[key].to[i]||null;
+}
+function jump(id,save=true){
+ if(id==='ready'||id==='ready_recipe')state.claimed=true;
+ if(id==='back'){jump(seen.pop()||home(),false);return}
+ if(id==='home')id=home();
+ if(!pages[id])return;
+ if(save&&key!==id&&seen.length<200)seen.push(key);
+ key=id;chosen=-1;
+ draw();
+}
+function act(i){
+ const cell=pages[key].slots[i],target=nextKey(i);
+ if(cell.model==='menu_refresh'){draw();return}
+ if(target){
+   if(key==='start'&&i===31){state.claimed=true;seen=[];jump('ready',false);$('notice').textContent='预览已切换到领过开局材料的示例背包。';return}
+   if(cell.model==='menu_pin')state.focus=key;
+   jump(target);
+ }else if(cell.action){$('notice').textContent='这项操作在游戏里生效。预览保留当前示例数据。'}
+}
+const names={ready:'领取材料后的首页',empty:'工位 · 尚未放置',ready_recipe:'领材料后 · 小麦小人配方',order0:'委托 · 农场交货',order1:'委托 · 矿物交货',order2:'委托 · 收成交货',helper:'现场 · 小麦小人',machine:'现场 · 蒸汽锤',assembler:'现场 · 装配机',market:'现场 · 小摊确认',fire:'现场 · 灯阵检查'};
+function choose(i){
+ const c=pages[key].slots[i];if(!c)return;
+ chosen=i;
+ for(const node of $('grid').querySelectorAll('.cell'))node.classList.toggle('selected',Number(node.dataset.slot)===i);
+ $('position').textContent='第 '+(Math.floor(i/9)+1)+' 行　/　第 '+(i%9+1)+' 格';
+ $('name').textContent=c.label;$('info').replaceChildren();$('notice').textContent='';
+ let notes=c.detail;
+ if((key==='home'||key==='ready')&&i===4&&state.focus){
+   $('name').textContent='追踪 · '+pages[state.focus].heading;
+   notes=[20,22,24].flatMap(n=>pages[state.focus].slots[n].detail)
+ }
+ for(const s of notes.length?notes:[c.action?'点击查看这个选项。':'这是面板中的说明格。']){
+    const e=document.createElement('p');e.textContent=s;e.className=s.startsWith('缺')?'warn':s.startsWith('✓')?'good':s.startsWith('›')?'go':'';
+    $('info').append(e);
+ }
+ $('material').textContent='原版物品　'+c.icon;$('model').textContent='美术占位　'+c.model;
+ let dest=nextKey(i);$('enter').hidden=!c.action&&!dest;
+ $('enter').textContent=dest==='back'?'返回上一页':key==='start'&&i===31?'查看领完材料的首页':c.model==='menu_pin'?'在预览中追踪':dest?'查看'+(names[dest]||pages[dest]?.heading||'详情')+' →':c.model==='menu_refresh'?'刷新预览':'查看操作说明';
+}
+function draw(){
+ const page=pages[key];
+ $('title').textContent=page.heading;$('pages').value=key;
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.key===key||(key==='ready'&&b.dataset.key==='home')));
+ $('grid').replaceChildren();
+ for(let i=0;i<54;i++){
+   const c=page.slots[i];
+   let b=document.createElement(c?'button':'div');
+   if(!c){b.className=[0,1,7,8,45,46,52,53].includes(i)?'empty deco':'empty';$('grid').append(b);continue}
+   b.dataset.slot=i;
+   b.className='cell'+(nextKey(i)?' action':'')+([2,4,6].includes(i)&&(key==='home'||key==='ready')||c.model==='menu_confirm'||c.model==='menu_pin'?' key':'')+(c.model==='menu_blank'?' locked':'');
+   const plain=c.label.replace(/^[✓①②③④\s\d]+/u,'').split(/[ ·　×]/)[0];
+   const symbol=document.createElement('span');symbol.className='glyph';
+   let short=shortcuts[c.model.slice(5)]||plain.slice(0,2);
+   if(c.model.startsWith('menu_goal_'))short=plain.slice(-2);
+   if(c.model.startsWith('menu_station_'))short=plain.slice(0,2);
+   if(c.model.startsWith('menu_ingredient_')||c.model.startsWith('menu_starter_'))short=plain.slice(0,2);
+   symbol.textContent=short||'·';
+   let hint=document.createElement('span');hint.className='short';
+   hint.textContent=(key==='ready'||key==='home')&&i===4&&state.focus?pages[state.focus].heading.slice(0,4):plain===short?'':plain.length>4?plain.slice(0,4):plain;
+   if(c.model.startsWith('menu_lane_'))hint.textContent=c.label.split(/\s+/).at(-1);
+   const compact={starter:"领材料",recipes:"九宫格",collect:"附近",crops:"与料理",help:"反馈",gates:"返程",stations:"位置",boss:"战利品",awards:"里程碑"};
+   if((key==="home"||key==="ready")&&compact[c.model.slice(5)])hint.textContent=compact[c.model.slice(5)];
+   if(plain.length>4&&!shortcuts[c.model.slice(5)])hint.textContent="";
+   if(c.model==='menu_next')hint.textContent='下一步';
+   if(c.model==='menu_orders'&&(key==='home'||key==='ready'))hint.textContent='每日';
+   if(hint.textContent.length>3)hint.classList.add("long");
+   b.append(symbol);if(hint.textContent)b.append(hint);
+   b.setAttribute('aria-label',c.label);
+   b.onmouseenter=()=>{if(!touch())choose(i)};
+   b.onfocus=()=>{if(!touch())choose(i)};
+   b.onclick=()=>{if(touch()&&chosen!==i)choose(i);else{choose(i);act(i)}};
+   $('grid').append(b);
+ }
+ choose(key==='home'&&!state.claimed?2:page.slots[4]?4:Number(Object.keys(page.slots).find(n=>Number(n)<45)));
+}
+for(const [id,p] of Object.entries(pages)){
+ const o=document.createElement('option');o.value=id;
+ o.textContent=names[id]||(id.startsWith('step_')?'目标 · ':'')+p.heading;$('pages').append(o)
+}
+$('count').textContent=Object.keys(pages).length+' 个示例页面，可用下拉菜单跳转';
+for(const [where,entries] of [['tabs',tags],['scene',places]]){
+ for(const [id,label] of Object.entries(entries)){
+  const b=document.createElement('button');b.textContent=label;b.dataset.key=id;b.onclick=()=>jump(id);$(where).append(b)
+ }
+}
+$('enter').onclick=()=>act(chosen);$('home').onclick=()=>jump(home());$('back').onclick=()=>jump('back');
+$('pages').onchange=()=>{if($('pages').value==='home')state.claimed=false;jump($('pages').value)};
+$('reset').onclick=()=>{seen=[];state={claimed:false,focus:''};jump('home',false)};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')jump('back')});draw();
+</script></html>

@@ -12,7 +12,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
 public record Settings(Set<String> enabled,Set<String> worlds,boolean join,
     int limit,int wheatSeconds,int ironSeconds,int capacity,int upgrade,int maxLevel,
     int cycle,int stock,int coal,int light,int cooldown,
-    double health,double damage,int rest,int timeout,int minY,int maxY,int mineralChance,
+    double health,double damage,int rest,int timeout,int minY,int maxY,int mineralChance,int wildPercent,
     Breeding breeding,Processing processing,Map<String,Crafting.Shape> recipes) {
 
     public boolean recipeEnabled(String id) {
@@ -29,6 +29,9 @@ public record Settings(Set<String> enabled,Set<String> worlds,boolean join,
             if(!y.isBoolean("enabled."+key))throw new IllegalArgumentException("缺少 enabled."+key);
             if(y.getBoolean("enabled."+key))enabled.add(key);
         }
+        int wild=y.contains("wild.chance-percent")?n(y,"wild.chance-percent",0,100):8;
+        if(y.contains("enabled.wild")&&!y.isBoolean("enabled.wild"))throw new IllegalArgumentException("检查 enabled.wild");
+        if(wild>0&&y.getBoolean("enabled.wild",enabled.contains("boss")))enabled.add("wild");
         if(!y.isList("worlds")||!y.isBoolean("show-join-tip"))throw new IllegalArgumentException("检查 worlds 和 show-join-tip");
         for (Object name:Objects.requireNonNull(y.getList("worlds")))
             if (!(name instanceof String v)||v.isBlank())throw new IllegalArgumentException("无效世界名");
@@ -58,7 +61,7 @@ public record Settings(Set<String> enabled,Set<String> worlds,boolean join,
           n(y,"industry.coal-uses",1,256),n(y,"magic.light-seconds",1,180),
           n(y,"magic.cooldown-seconds",1,60),n(y,"boss.health",5,500),
           n(y,"boss.damage",1,18),n(y,"boss.cooldown-seconds",1,3600),
-          n(y,"boss.timeout-seconds",30,600),minY,maxY,n(y,"mining.chance-percent",0,100),breeding,processing,recipes.build());
+          n(y,"boss.timeout-seconds",30,600),minY,maxY,n(y,"mining.chance-percent",0,100),wild,breeding,processing,recipes.build());
     }
     private static List<String> inputsFor(YamlConfiguration y,String id,List<String> fallback) {
         String key="industry.inputs."+id;

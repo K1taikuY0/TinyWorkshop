@@ -9,5 +9,4 @@ public interface WorkshopView {
     record Entry(Material icon, String title, String position, String state, String hint) {}
     List<Entry> entries(Player owner);
     int collect(Player owner);
-    default boolean inspect(Player viewer,org.bukkit.block.Block block){return false;}
 }

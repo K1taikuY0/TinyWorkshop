@@ -144,7 +144,20 @@ final class Farm implements Listener {
     public void pig(PlayerInteractEntityEvent e) {
         Player p=e.getPlayer();
         if(!plugin.cfg.on("animals")||!plugin.cfg.in(p.getWorld())||!(e.getRightClicked() instanceof Pig pig)
-            ||e.getHand()!=EquipmentSlot.HAND||p.getInventory().getItemInMainHand().getType()!=Material.BELL)return;
+            ||e.getHand()!=EquipmentSlot.HAND||p.getGameMode()==GameMode.SPECTATOR)return;
+        var main=p.getInventory().getItemInMainHand();
+        if(id(main).equals("compass")&&plugin.panel().isPresent()){
+            e.setCancelled(true);
+            var notes=new ArrayList<String>();String traits=talent(pig);
+            if(traits.contains("寻菌"))notes.add("寻菌 · 用钟查看附近七格内的蘑菇");
+            if(traits.contains("随铃"))notes.add("随铃 · 用钟引它靠近你");
+            plugin.panel().orElseThrow().show(p,"牧场 · "+(pig.isAdult()?"成年猪":"小猪"),List.of(
+                new Panel.Button(20,Material.BELL,"pig",traits,notes,null),
+                new Panel.Button(24,Material.CARROT,"breed","培育下一代",
+                    List.of("用胡萝卜给两只成年猪配对","特长不同的亲本可以得到双特长小猪"),null)));
+            return;
+        }
+        if(main.getType()!=Material.BELL)return;
         e.setCancelled(true);
         String t=talent(pig);
         String hint="";

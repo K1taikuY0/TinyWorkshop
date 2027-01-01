@@ -470,4 +470,95 @@ public class OfflineTest {
             assertTrue(GuidePlugin.compass().getItemMeta().hasItemModel());
         }finally{Files.writeString(path,old);w.applyConfig();}
     }
+
+    @Test @Order(61) void compassReadsFieldAndLetsPlayerCookFromStorage(){
+        var who=server.addPlayer("Kitchen");ticks(2);var patch=site();patch.setType(Material.WHEAT);grow(patch);
+        who.teleport(patch.getLocation());use(who,patch,GuidePlugin.compass(),false);
+        assertTrue(displayed(who).contains("已成熟"));assertTrue(displayed(who).contains("向日葵"));
+        click(who,40);assertTrue(displayed(who).contains("浮标麦"));assertTrue(displayed(who).contains("萤叶稻"));
+        var pot=site();pot.setType(Material.CAULDRON);who.getInventory().setItem(15,produce("honey",3));
+        use(who,pot,GuidePlugin.compass(),false);assertTrue(displayed(who).contains("蜜香餐包"));
+        press(who,11,ClickType.LEFT);press(who,11,ClickType.LEFT);ticks(1);
+        assertEquals(2,find(who,"meal_honey").getAmount());assertEquals(2,find(who,"crop_honey").getAmount());
+        assertTrue(w.done(who,"cook"));pot.setType(Material.WATER_CAULDRON);click(who,11);
+        assertEquals(2,find(who,"crop_honey").getAmount());
+        var table=site();table.setType(Material.CRAFTING_TABLE);
+        use(who,table,GuidePlugin.compass(),false);assertTrue(displayed(who).contains("九宫格"));
+    }
+    @Test @Order(62) void structurePanelsShowActualBlocksAndBossPreviewDoesNotSummon(){
+        var who=server.addPlayer("Builder");ticks(2);
+        var fire=world.getBlockAt(214,70,192);fire.getChunk().load();fire.setType(Material.CAMPFIRE);
+        who.teleport(fire.getLocation());var light=fire.getRelative(0,0,2);light.setType(Material.LANTERN);
+        use(who,fire,GuidePlugin.compass(),false);assertTrue(label(top(who).getItem(20)).contains("西 · 缺灯笼"));
+        assertTrue(label(top(who).getItem(40)).contains("南 · 需要标记"));
+        use(who,light,make("wand"),false);use(who,fire,GuidePlugin.compass(),false);
+        assertTrue(label(top(who).getItem(40)).contains("南 · 已标记"));
+        fire.setType(Material.BLAST_FURNACE);fire.getRelative(0,-1,0).setType(Material.COPPER_BLOCK);
+        use(who,fire,GuidePlugin.compass(),false);
+        assertTrue(displayed(who).contains("炉心火种"));assertTrue(displayed(who).contains("煤炭"));
+        click(who,24);assertTrue(displayed(who).contains("南瓜大王"));assertTrue(displayed(who).contains("回声潜王"));
+    }
+    @Test @Order(63) void compassOnPigShowsBothTraitsWithoutChangingTheAnimal(){
+        var who=server.addPlayer("Pigkeeper");ticks(2);var pig=world.spawn(who.getLocation(),Pig.class);
+        pig.getPersistentDataContainer().set(TRAIT,PersistentDataType.STRING,"寻菌、随铃");
+        who.getInventory().setItemInMainHand(GuidePlugin.compass());
+        var e=new PlayerInteractEntityEvent(who,pig,EquipmentSlot.HAND);server.getPluginManager().callEvent(e);
+        assertTrue(e.isCancelled());assertTrue(displayed(who).contains("双特长"));
+        assertTrue(displayed(who).contains("寻菌、随铃"));pig.remove();
+    }
+    @Test @Order(64) void stationMachinesOpenActualOwnerBarrelAndDisplayMissingInputs(){
+        var owner=server.addPlayer("Machines");ticks(2);
+        var b=world.getBlockAt(216,70,194);b.getChunk().load();owner.teleport(b.getLocation());
+        assertFalse(place(owner,b,Material.BARREL,make("hammer")).isCancelled());
+        use(owner,b,GuidePlugin.compass(),false);assertTrue(displayed(owner).contains("铁锭"));
+        inv(b).setItem(0,ItemStack.of(Material.IRON_INGOT));click(owner,4);assertTrue(displayed(owner).contains("缺煤"));
+        inv(b).setItem(1,ItemStack.of(Material.COAL));click(owner,4);
+        assertTrue(displayed(owner).contains("就绪"));assertTrue(inv(b).contains(Material.COAL));
+        click(owner,22);assertEquals(InventoryType.BARREL,owner.getOpenInventory().getTopInventory().getType());
+        owner.closeInventory();
+    }
+    @Test @Order(65) void snapshotTheActualChestScreens() throws Exception{MenuSamples.capture();}
+    @Test @Order(99) void optionalLeavesCanBeRemovedWithoutOpeningOtherPlayersStorage(){
+        var who=server.addPlayer("Standalone");ticks(2);
+        var b=world.getBlockAt(220,70,194);b.getChunk().load();who.teleport(b.getLocation());
+        place(who,b,Material.BARREL,make("hammer"));inv(b).setItem(0,ItemStack.of(Material.GOLD_INGOT));
+        var pm=server.getPluginManager();pm.disablePlugin(magic);
+        assertTrue(w.on("farm"));assertFalse(w.on("magic"));assertEquals(6,active());
+        assertNull(server.getRecipe(key("wand")));who.performCommand("wf");
+        assertFalse(displayed(who).contains("微光灯路"));
+        pm.disablePlugin(industry);assertEquals(0,active());assertTrue(w.sites().isEmpty());
+        var breaking=new BlockBreakEvent(b,friend);pm.callEvent(breaking);assertTrue(breaking.isCancelled());
+        assertTrue(inv(b).contains(Material.GOLD_INGOT));who.performCommand("wf");
+        assertFalse(displayed(who).contains("收取附近产出"));
+        pm.disablePlugin(guide);assertTrue(w.panel().isEmpty());
+        assertTrue(who.performCommand("wf farm"));assertTrue(who.performCommand("wf status"));
+        assertFalse(use(who,null,make("wand"),false).useItemInHand()==org.bukkit.event.Event.Result.ALLOW);
+        pm.disablePlugin(farm);pm.disablePlugin(adventure);
+        assertEquals(0,active());assertTrue(w.isEnabled());assertFalse(w.on("farm"));
+    }
+
+    @Test @Order(66) void wildVariantsUseNaturalSpawnsAndRespectToggles() throws Exception{
+        var path=w.getDataFolder().toPath().resolve("config.yml");var old=Files.readString(path);
+        var who=server.addPlayer("Ranger");ticks(2);
+        try{
+            Files.writeString(path,old.replace("wild:\n  chance-percent: 8","wild:\n  chance-percent: 100"));w.applyConfig();
+            assertEquals(100,w.cfg.wildPercent());
+            for(var mob:List.of(world.spawn(who.getLocation(),Zombie.class),world.spawn(who.getLocation(),Spider.class),world.spawn(who.getLocation(),Drowned.class))){
+                server.getPluginManager().callEvent(new CreatureSpawnEvent(mob,CreatureSpawnEvent.SpawnReason.SPAWNER));
+                assertNull(mob.customName());
+                server.getPluginManager().callEvent(new CreatureSpawnEvent(mob,CreatureSpawnEvent.SpawnReason.NATURAL));
+                assertNotNull(mob.customName());assertTrue(mob.getPersistentDataContainer().has(key("wild_kind")));
+                mob.setKiller(who);
+                var src=new org.mockbukkit.mockbukkit.damage.DamageSourceMock(org.bukkit.damage.DamageType.GENERIC,who,who,who.getLocation());
+                var event=new EntityDeathEvent(mob,src,new ArrayList<>());server.getPluginManager().callEvent(event);
+                assertEquals(1,event.getDrops().size());
+                assertEquals(switch(mob.getType()){case SPIDER->Material.COPPER_INGOT;case DROWNED->Material.LILY_PAD;default->Material.SUNFLOWER;},
+                             event.getDrops().getFirst().getType());mob.remove();
+            }
+            Files.writeString(path,old.replace("wild:\n  chance-percent: 8","wild:\n  chance-percent: 0"));w.applyConfig();
+            assertFalse(w.on("wild"));var mob=world.spawn(who.getLocation(),Zombie.class);
+            server.getPluginManager().callEvent(new CreatureSpawnEvent(mob,CreatureSpawnEvent.SpawnReason.NATURAL));
+            assertNull(mob.customName());mob.remove();
+        }finally{Files.writeString(path,old);w.applyConfig();}
+    }
 }

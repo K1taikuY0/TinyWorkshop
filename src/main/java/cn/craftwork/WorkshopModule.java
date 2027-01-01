@@ -16,6 +16,7 @@ public abstract class WorkshopModule extends JavaPlugin {
     protected void stop() {}
     protected void pulse(long halfSeconds) {}
     protected void settingsChanged(Settings previous) {}
+    protected boolean inspect(Player player, Block block) { return false; }
     protected boolean use(Player player, Block block, ItemStack mainHand) { return false; }
     protected boolean command(CommandSender who, String action, String[] args) { return false; }
     protected void achieved(Player player, String event) {}

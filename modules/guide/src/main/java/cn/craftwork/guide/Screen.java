@@ -13,13 +13,15 @@ import static net.kyori.adventure.text.format.NamedTextColor.*;
 /** The holder owns the actions. Neither names nor lore received from the client authorize anything. */
 public final class Screen implements InventoryHolder {
     final UUID owner;
+    final String title;
+    final Map<Integer,String> models=new HashMap<>();
     final GuidePlugin source;
     private final Inventory contents;
     private final Map<Integer,Runnable> actions=new HashMap<>();
     boolean busy;
 
     Screen(GuidePlugin source,Player p,String title){
-        this.source=source;
+        this.source=source;this.title=title;
         owner=p.getUniqueId();
         contents=Bukkit.createInventory(this,54,text("轻工坊  ›  "+title,DARK_GRAY));
         var glass=ItemStack.of(Material.CYAN_STAINED_GLASS_PANE);
@@ -32,7 +34,8 @@ public final class Screen implements InventoryHolder {
     void button(int slot,Material icon,String model,String title,NamedTextColor color,Runnable click,String... notes){
         ItemStack stack=ItemStack.of(icon);
         var meta=stack.getItemMeta();
-        Art.apply(meta,"menu_"+model);
+        models.put(slot,"menu_"+model);
+        Art.apply(meta,models.get(slot));
         meta.itemName(text(title,color));
         List<Component> lore=new ArrayList<>();
         for(String line:notes){

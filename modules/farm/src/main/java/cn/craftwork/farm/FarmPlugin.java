@@ -15,6 +15,7 @@ public class FarmPlugin extends WorkshopModule {
         listen(farm);listen(cooking);
     }
     protected void pulse(long tick){cooking.tick();}
+    protected boolean inspect(Player p,Block b){return new FieldPanels(core).open(p,b);}
     protected boolean use(Player p,Block b,ItemStack item){
         return (b!=null&&farm.click(p,b,item))||cooking.use(p,b,item);
     }

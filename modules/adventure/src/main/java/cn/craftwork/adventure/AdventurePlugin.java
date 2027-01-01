@@ -18,15 +18,34 @@ import static cn.craftwork.Items.*;
 public class AdventurePlugin extends WorkshopModule implements Listener {
     public HarvestBoss boss;
     public Exploration explore;
-    public Set<String> features(){return Set.of("boss","mining","gates");}
+    private WildEncounters wild;
+    public Set<String> features(){return Set.of("boss","mining","gates","wild");}
     protected void start() throws Exception {
         boss=new HarvestBoss(core);explore=new Exploration(core);
+        wild=new WildEncounters(core);listen(wild);
         listen(boss);listen(explore);listen(this);
     }
     protected void stop(){if(boss!=null)boss.close();}
     protected void pulse(long tick){if(tick%2==0)boss.tick();}
     protected void settingsChanged(Settings old){if(!core.cfg.on("boss"))boss.close();}
     @EventHandler public void quit(PlayerQuitEvent e){explore.cooldown.remove(e.getPlayer().getUniqueId());}
+    @Override protected boolean inspect(Player p,Block b){
+        if(core.on("gates")&&b.getType()==org.bukkit.Material.LODESTONE)return core.dispatch(p,"gates");
+        var k=core.on("boss")?HarvestBoss.Kind.at(b):null;
+        if(k==null)return false;
+        var panel=core.panel().orElse(null);if(panel==null)return false;
+        long until=Math.max(boss.players.getOrDefault(p.getUniqueId(),0L),boss.rest.getOrDefault(BlockPositions.pos(b),0L));
+        long wait=Math.max(0,(until-System.currentTimeMillis()+999)/1000);
+        String state=wait>0?"还在休息 · "+wait+" 秒":
+            p.getWorld().getDifficulty()==org.bukkit.Difficulty.PEACEFUL?"和平难度不能召唤":"结构完整 · 一侧留五格空地";
+        panel.show(p,"召唤台 · "+k.title,List.of(
+            new Panel.Button(20,k.cost,"summon_"+k.id,"主手拿"+name(k.cost.name()),
+                List.of(state,"潜行右键召唤台顶端，消耗一份"),null),
+            new Panel.Button(22,k.top,"goal_"+k.id,k.hint,List.of(k.weak+"时有五秒反击时间","队友攻击首领即可参战"),null),
+            new Panel.Button(24,make(k.prize).getType(),"reward_"+k.prize,"首胜 · "+name(k.prize),
+                List.of("再次获胜 · "+name(k.again.name())+" × 2","› 查看全部首领"),()->core.dispatch(p,"bosses"))));
+        return true;
+    }
     protected boolean use(Player p,Block b,ItemStack item){
         String relic=id(item);
         if(relic.equals("ember")||relic.equals("shell")){
@@ -61,6 +80,10 @@ public class AdventurePlugin extends WorkshopModule implements Listener {
         return b!=null&&(boss.click(p,b,item)||explore.click(p,b,item));
     }
     protected boolean command(CommandSender sender,String action,String[] args){
+        if(action.equals("wild")&&sender instanceof Player p){
+            if(core.on("wild")&&core.cfg.in(p.getWorld()))wild.panel(p);else msg(p,"野外变体暂未开启。");
+            return true;
+        }
         if(!Set.of("go","back","setgate","crown").contains(action))return false;
         if(!(sender instanceof Player p)){msg(sender,"请在游戏里使用该指令");return true;}
         if(action.equals("crown")){

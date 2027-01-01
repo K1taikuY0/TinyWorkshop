@@ -65,6 +65,7 @@ public class Workshop extends JavaPlugin implements Listener {
             cfg=Settings.load(new File(getDataFolder(),"config.yml"));
             Art.replace(Art.load(new File(getDataFolder(),"art.yml")));
             getServer().getPluginManager().registerEvents(this,this);
+            getServer().getPluginManager().registerEvents(new StorageGuard(this),this);
             getServer().getScheduler().runTaskTimer(this,()->{
                 timer++;
                 for(var part:List.copyOf(modules)){
@@ -114,6 +115,11 @@ public class Workshop extends JavaPlugin implements Listener {
     }
     @Override public void onDisable(){
         clearRecipes();Art.replace(Map.of());featureOwners.clear();modules.clear();
+    }
+    public boolean inspect(Player p,Block block){
+        if(!cfg.in(p.getWorld())||panel().isEmpty()||p.getGameMode()==GameMode.SPECTATOR)return false;
+        for(var part:List.copyOf(modules))if(part.inspect(p,block))return true;
+        return false;
     }
     public boolean use(Player p,Block block,ItemStack stack){
         for(var part:modules)if(part.use(p,block,stack))return true;
@@ -235,8 +241,11 @@ public class Workshop extends JavaPlugin implements Listener {
     static void line(CommandSender p,String s){p.sendMessage(text(s,NamedTextColor.AQUA));}
     void kit(Player p){
         for(String key:cfg.recipes().keySet())if(recipeOn(key))give(p,make(key));
+        if(on("magic"))give(p,ItemStack.of(Material.CAMPFIRE));
+        if(on("boss"))for(var m:List.of(Material.BLAST_FURNACE,Material.COPPER_BLOCK,Material.PRISMARINE,Material.BELL))
+            give(p,ItemStack.of(m));
         if(on("mining")){give(p,make("magnet"));give(p,ItemStack.of(Material.IRON_PICKAXE));}
-        if(on("gates")){give(p,ItemStack.of(Material.COPPER_BLOCK));give(p,ItemStack.of(Material.LODESTONE));}
+        if(on("gates")){if(!on("boss"))give(p,ItemStack.of(Material.COPPER_BLOCK));give(p,ItemStack.of(Material.LODESTONE));}
         for(Material m:List.of(Material.WHEAT,Material.RAW_IRON,Material.IRON_INGOT,Material.COPPER_INGOT,Material.TORCH,Material.COAL))
             give(p,ItemStack.of(m,16));
         for(Material m:List.of(Material.SUNFLOWER,Material.GLOW_BERRIES,Material.KELP,Material.LILY_PAD,Material.WHEAT_SEEDS))
@@ -284,7 +293,7 @@ public class Workshop extends JavaPlugin implements Listener {
             return List.of("sea","forest","sky").stream().filter(t->t.startsWith(a[1])).toList();
         if(a.length!=1)return List.of();
         var values=new ArrayList<>(List.of("menu","help","compass","next","start","orders","awards","stations","collect","status",
-            "recipes","farm","helpers","industry","magic","boss","crown","mine","go","back"));
+            "recipes","farm","crops","helpers","industry","magic","ward","boss","wild","crown","mine","gates","go","back"));
         if(s.hasPermission("tinyworkshop.manage"))values.addAll(List.of("reload","kit","setgate"));
         return values.stream().filter(x->x.startsWith(a[0].toLowerCase(Locale.ROOT))).toList();
     }

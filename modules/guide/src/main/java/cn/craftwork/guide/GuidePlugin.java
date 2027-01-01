@@ -108,10 +108,14 @@ public class GuidePlugin extends WorkshopModule implements Listener,Panel {
         var p=e.getPlayer();
         boolean allowBlock=e.useInteractedBlock()!=Event.Result.DENY;
         e.setCancelled(true);
-        if(e.getHand()!=EquipmentSlot.HAND||!available(p))return;
+        if(!available(p))return;
+        if(e.getHand()!=EquipmentSlot.HAND&&!p.getInventory().getItemInMainHand().getType().isAir())return;
         if(old(i))later(p);
         var b=e.getClickedBlock();
-        if(allowBlock&&b!=null&&core.sites().map(s->s.inspect(p,b)).orElse(false))return;
+        if(allowBlock&&b!=null){
+            if(core.inspect(p,b))return;
+            if(b.getType()==Material.CRAFTING_TABLE){menus.recipes(p);return;}
+        }
         menus.home(p);
     }
     @EventHandler(priority=EventPriority.HIGHEST)
@@ -153,7 +157,7 @@ public class GuidePlugin extends WorkshopModule implements Listener,Panel {
     }
     @Override protected boolean command(CommandSender sender,String act,String[] args){
         if(!(sender instanceof Player p)||!Set.of("","menu","next","start","compass","books","stations","collect",
-            "orders","recipes","farm","industry","helpers","magic","boss","mine","awards").contains(act))return false;
+            "orders","recipes","crops","gates","ward","bosses","farm","industry","helpers","magic","boss","mine","awards").contains(act))return false;
         if(!available(p)){msg(p,"请在已开启工坊的世界以非旁观模式使用。");return true;}
         switch(act){
             case "books","compass"->issue(p,true);
@@ -164,6 +168,10 @@ public class GuidePlugin extends WorkshopModule implements Listener,Panel {
             case "orders"->menus.orders(p);
             case "awards"->menus.awards(p);
             case "recipes"->menus.recipes(p);
+            case "crops"->{if(core.on("farm"))menus.crops(p);else menus.home(p);}
+            case "ward"->{if(core.on("magic"))menus.ward(p);else menus.home(p);}
+            case "gates"->{if(core.on("gates"))menus.gates(p);else menus.home(p);}
+            case "bosses"->{if(core.on("boss"))menus.bosses(p);else menus.home(p);}
             case "industry","helpers","magic","farm"->menus.lane(p,act);
             case "mine"->menus.step(p,paths.byId("prospect"));
             case "boss"->menus.lane(p,"adventure");

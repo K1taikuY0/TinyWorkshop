@@ -17,17 +17,7 @@ final class StationPanels {
     private final Workshop core;
     StationPanels(Stations stations){sites=stations;core=stations.plugin;}
     static boolean pay(Player p,Material m,int required){
-        var inv=p.getInventory();
-        var items=inv.getStorageContents().clone();
-        int left=required;
-        for(int i=0;i<items.length&&left>0;i++){
-            var item=items[i];if(!plain(item,m))continue;
-            int take=Math.min(left,item.getAmount());left-=take;
-            if(item.getAmount()==take)items[i]=null;
-            else {items[i]=item.clone();items[i].setAmount(item.getAmount()-take);}
-        }
-        if(left>0)return false;
-        inv.setStorageContents(items);return true;
+        return Backpack.trade(p,i->plain(i,m),required,List.of())==Backpack.Result.OK;
     }
     private boolean valid(Node a,Player p,Block b){
         return core.sites().filter(i->i instanceof IndustryPlugin m&&m.stations==sites).isPresent()
@@ -97,7 +87,10 @@ final class StationPanels {
                     long t=System.currentTimeMillis();a.settle(t,core.cfg);a.level++;
                     a.store=new Production.Stock(a.store.count(),t);
                     sites.removeModel(a);sites.changed();core.achieve(p,"upgrade");show(p,b);
-                }),"消耗 "+name(m.name())+" × "+price,"› 点击升级，重新计时"));
+                }),"消耗 "+name(m.name())+" × "+price,
+                    "间隔 "+(a.period(core.cfg)/1000)+" 秒 → "+
+                       Production.period(a.kind.equals("miner")?core.cfg.ironSeconds():core.cfg.wheatSeconds(),before+1)/1000+" 秒",
+                    "› 点击升级，重新计时"));
             }
             buttons.add(button(24,Material.BARREL,"take","收回小人",checked(a,p,b,()->{
                 p.closeInventory();if(active)a.settle(System.currentTimeMillis(),core.cfg);sites.take(b,a,p);

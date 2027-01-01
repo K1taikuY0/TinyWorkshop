@@ -1,6 +1,7 @@
 package cn.craftwork.guide;
 
 import cn.craftwork.Workshop;
+import cn.craftwork.Backpack;
 import java.time.*;
 import java.util.*;
 import org.bukkit.*;
@@ -67,7 +68,7 @@ public final class Orders {
         if(started(p)){msg(p,"已经领过开局材料了。");return false;}
         if(!exchange(p,null,starter()))return false;
         p.getPersistentDataContainer().set(key("starter_020"),PersistentDataType.BYTE,(byte)1);
-        msg(p,"已领取材料。在工作台中央放木棍，周围摆满小麦。");
+        msg(p,core.recipeOn("farmer")?"已领材料，打开小麦小人配方看当前摆法。":"已领材料，打开指南针查看当前玩法。");
         return true;
     }
     public boolean award(Player p,Prize prize){
@@ -86,29 +87,9 @@ public final class Orders {
         msg(p,"交出 "+order.title()+"，收到绿宝石 × "+order.pay+"。");return true;
     }
     private boolean exchange(Player p,Order order,List<ItemStack> gifts){
-        var bag=p.getInventory();
-        var slots=bag.getStorageContents().clone();
-        for(int i=0;i<slots.length;i++)if(slots[i]!=null)slots[i]=slots[i].clone();
-        if(order!=null){
-            int left=order.amount;
-            for(int i=0;i<slots.length&&left>0;i++){
-                var item=slots[i];if(!order.accepts(item))continue;
-                int take=Math.min(left,item.getAmount());left-=take;
-                if(take==item.getAmount())slots[i]=null;else item.setAmount(item.getAmount()-take);
-            }
-            if(left>0){msg(p,"还缺 "+left+" 份，未扣材料。");return false;}
-        }
-        for(var gift:gifts){
-            int left=gift.getAmount(),cap=Math.min(gift.getMaxStackSize(),bag.getMaxStackSize());
-            for(var item:slots)if(left>0&&item!=null&&item.isSimilar(gift)){
-                int n=Math.min(left,Math.max(0,cap-item.getAmount()));
-                if(n>0){item.setAmount(item.getAmount()+n);left-=n;}
-            }
-            for(int i=0;i<slots.length&&left>0;i++)if(slots[i]==null||slots[i].getType().isAir()){
-                var stack=gift.clone();stack.setAmount(Math.min(cap,left));slots[i]=stack;left-=stack.getAmount();
-            }
-            if(left>0){msg(p,"背包放不下奖励，请先腾出空间。物品未变。");return false;}
-        }
-        bag.setStorageContents(slots);return true;
+        var result=Backpack.trade(p,i->order!=null&&order.accepts(i),order==null?0:order.amount,gifts);
+        if(result==Backpack.Result.SPACE)msg(p,"背包放不下奖励，请先腾出空间。物品未变。");
+        if(result==Backpack.Result.NEED)msg(p,"还缺 "+(order.amount-order.have(p))+" 份，未扣材料。");
+        return result==Backpack.Result.OK;
     }
 }

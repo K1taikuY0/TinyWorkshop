@@ -111,7 +111,7 @@ def run():
                 shutil.copyfile(file,testlibs/file.name)
             cp=os.pathsep.join(map(str,[*jars,libs/'*',testlibs/'*']))
             tests=compile_to('test',cp)
-            args=[java,'-Dfile.encoding=UTF-8','-Djava.awt.headless=true','-Dstdout.encoding=UTF-8','-Dstderr.encoding=UTF-8','-Dtinyworkshop.jars='+str(stage),'-cp',cp+os.pathsep+str(tests),
+            args=[java,'-Dfile.encoding=UTF-8','-Djava.awt.headless=true','-Dstdout.encoding=UTF-8','-Dstderr.encoding=UTF-8','-Dtinyworkshop.preview='+str(stage/'panels.json'),'-Dtinyworkshop.jars='+str(stage),'-cp',cp+os.pathsep+str(tests),
              'org.junit.platform.console.ConsoleLauncher','execute','--disable-ansi-colors','--details=tree','--fail-if-no-tests','--select-class=cn.craftwork.OfflineTest']
             res=subprocess.run(args,cwd=stage,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
             output=res.stdout.decode('utf-8','replace').replace('\r\n','\n')
@@ -119,6 +119,7 @@ def run():
             (BUILD/'test-results.txt').write_text(output,encoding='utf-8')
             if res.returncode or not re.search(r'\[\s*[1-9]\d* tests successful',output) or re.search(r'\[\s*[1-9]\d* tests (?:skipped|aborted|failed)',output):
                 raise SystemExit('Offline tests did not all pass')
+            shutil.copyfile(stage/'panels.json',BUILD/'panels.json')
         plugins=BUILD/'plugins'
         plugins.mkdir(exist_ok=True)
         with zipfile.ZipFile(BUILD/('TinyWorkshop-'+core.stem.split('-')[-1]+'-plugins.zip'),'w') as bundle:
