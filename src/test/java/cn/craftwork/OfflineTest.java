@@ -11,6 +11,7 @@ import org.bukkit.block.*;
 import org.bukkit.block.data.Ageable;
 import org.bukkit.entity.*;
 import org.bukkit.inventory.*;
+import org.bukkit.inventory.meta.BookMeta;
 import org.bukkit.event.player.*;
 import org.bukkit.event.block.*;
 import org.bukkit.event.entity.*;
@@ -461,6 +462,165 @@ class OfflineTest {
             Files.write(path,stream.readAllBytes());w.applyConfig();
             assertEquals(5,w.cfg.wheatSeconds());assertEquals(10,w.cfg.ironSeconds());
             assertEquals(2,w.cfg.cycle());assertEquals(7,w.active.size());
+        }finally{Files.writeString(path,original);w.applyConfig();}
+    }
+
+    static void ticks(int n){server.getScheduler().performTicks(n);}
+    static List<ItemStack> guides(Player who){
+        return Arrays.stream(who.getInventory().getContents()).filter(i->id(i).equals("guide")).toList();
+    }
+    static List<String> pages(Player who,String title){
+        var meta=guides(who).stream().map(it->(BookMeta)it.getItemMeta()).filter(m->title.equals(m.getTitle())).findFirst().orElseThrow();
+        assertEquals("轻工坊",meta.getAuthor());
+        return meta.getPages().stream().map(s->s.replaceAll("§[0-9a-f]","")).toList();
+    }
+    static void full(PlayerMock who){
+        for(int i=0;i<who.getInventory().getStorageContents().length;i++)who.getInventory().setItem(i,ItemStack.of(Material.DIRT,64));
+    }
+    static void checkSize(List<String> pages){
+        for(String page:pages){
+            String[] lines=page.split("\n",-1);
+            assertTrue(lines.length<=13,page);
+            for(String line:lines)assertTrue(line.chars().map(ch->ch==' '?4:ch<128?7:9).sum()<=110,line);
+        }
+    }
+    @Test @Order(31) void starterGuidesAppearWithoutCommandsAndShowTheFirstGoal() throws Exception{
+        var who=server.addPlayer("FirstDay");ticks(2);
+        assertEquals(2,guides(who).size());
+        var craft=pages(who,"工坊手册");var field=pages(who,"观微笔记");
+        assertTrue(craft.getFirst().contains("小麦 × 8"));
+        assertTrue(craft.getFirst().contains("木棍 × 1"));
+        assertTrue(craft.getFirst().contains("5 分钟"));
+        assertTrue(craft.getFirst().contains("空手右键"));
+        assertTrue(field.getFirst().contains("向日葵"));
+        assertTrue(field.getFirst().contains("蜜香麦种子"));
+        assertTrue(field.get(1).contains("空炼药锅"));
+        assertTrue(String.join("\n",craft).contains("蒸汽锤－主轴－装配机"));
+        String folder=System.getProperty("tinyworkshop.preview");
+        for(String title:List.of("工坊手册","观微笔记")){
+            var actual=pages(who,title);checkSize(actual);
+            if(folder!=null)Files.writeString(Path.of(folder,title+".txt"),String.join("\n\n-----\n\n",actual));
+        }
+    }
+    @Test @Order(32) void reconnectAndRespawnDoNotRefillStashedBooks(){
+        var who=server.addPlayer("KeepsBooks");ticks(2);
+        assertEquals(2,guides(who).size());
+        who.getInventory().clear();
+        assertTrue(who.disconnect());assertTrue(who.reconnect());ticks(2);
+        server.getPluginManager().callEvent(new PlayerRespawnEvent(who,who.getLocation(),false,false,false,PlayerRespawnEvent.RespawnReason.DEATH));ticks(2);
+        assertEquals(0,guides(who).size());
+        assertTrue(who.performCommand("wf books"));assertEquals(2,guides(who).size());
+        var held=guides(who).getFirst();
+        who.getInventory().clear();who.getInventory().setItemInOffHand(held);
+        assertTrue(who.performCommand("wf books"));assertTrue(who.performCommand("wf books"));
+        assertEquals(2,guides(who).size());
+        assertFalse(pages(who,"工坊手册").isEmpty());assertFalse(pages(who,"观微笔记").isEmpty());
+    }
+    @Test @Order(33) void aFullBagDefersEachVolumeAndNeverDropsIt(){
+        var who=server.addPlayer("FullBag");full(who);
+        long before=world.getEntitiesByClass(Item.class).size();ticks(2);
+        assertEquals(0,guides(who).size());
+        assertEquals(before,world.getEntitiesByClass(Item.class).size());
+        who.getInventory().setItem(17,null);ticks(41);
+        assertEquals(1,guides(who).size());assertFalse(pages(who,"工坊手册").isEmpty());
+        assertEquals(64,who.getInventory().getItem(16).getAmount());
+        assertTrue(who.disconnect());who.getInventory().setItem(20,null);assertTrue(who.reconnect());ticks(2);
+        assertEquals(2,guides(who).size());assertFalse(pages(who,"观微笔记").isEmpty());
+        ticks(41);assertEquals(2,guides(who).size());
+    }
+    @Test @Order(34) void existingGuideIsUpdatedAndLookalikeIsUntouched(){
+        var who=server.addPlayer("Returning");
+        var old=ItemStack.of(Material.WRITTEN_BOOK);
+        var meta=(BookMeta)old.getItemMeta();meta.setTitle("工坊手册");meta.setAuthor("轻工坊");meta.setPages("旧版");
+        old.setItemMeta(meta);who.getInventory().setItem(0,old.clone());
+        meta.getPersistentDataContainer().set(ID,PersistentDataType.STRING,"guide");old.setItemMeta(meta);
+        who.getInventory().setItem(8,old);
+        who.getPersistentDataContainer().set(key("given_books"),PersistentDataType.BYTE,(byte)1);ticks(2);
+        assertEquals("旧版",((BookMeta)who.getInventory().getItem(0).getItemMeta()).getPage(1));
+        assertTrue(((BookMeta)who.getInventory().getItem(8).getItemMeta()).getPage(1).contains("小麦小人"));
+        assertEquals(2,guides(who).size());assertEquals(3,who.getInventory().all(Material.WRITTEN_BOOK).size());
+    }
+    @Test @Order(35) void onlyGuideStacksAreKeptOnDeathAndKeepInventoryIsRespected(){
+        var who=server.addPlayer("KeepGuides");ticks(2);
+        var src=new org.mockbukkit.mockbukkit.damage.DamageSourceMock(org.bukkit.damage.DamageType.GENERIC,who,who,who.getLocation());
+        var drops=new ArrayList<>(guides(who));drops.add(ItemStack.of(Material.WRITTEN_BOOK));drops.add(ItemStack.of(Material.DIAMOND));
+        var death=new PlayerDeathEvent(who,src,drops,0,net.kyori.adventure.text.Component.empty(),false);
+        death.setKeepInventory(false);server.getPluginManager().callEvent(death);
+        assertEquals(2,death.getItemsToKeep().size());
+        assertTrue(death.getItemsToKeep().stream().allMatch(i->id(i).equals("guide")));
+        assertEquals(List.of(Material.WRITTEN_BOOK,Material.DIAMOND),death.getDrops().stream().map(ItemStack::getType).toList());
+        var keep=new PlayerDeathEvent(who,src,new ArrayList<>(guides(who)),0,net.kyori.adventure.text.Component.empty(),false);
+        keep.setKeepInventory(true);server.getPluginManager().callEvent(keep);
+        assertTrue(keep.getItemsToKeep().isEmpty());assertEquals(2,keep.getDrops().size());
+    }
+    @Test @Order(36) void disabledWorldWaitsAndSilentJoinStillIssuesGuides() throws Exception{
+        var path=new java.io.File(w.getDataFolder(),"config.yml").toPath();
+        String original=Files.readString(path);
+        var trial=server.addSimpleWorld("starter");
+        try{
+            Files.writeString(path,original.replace("worlds: []","worlds: [starter]").replace("show-join-tip: true","show-join-tip: false"));w.applyConfig();
+            var who=server.addPlayer("Traveller");ticks(2);
+            assertTrue(guides(who).isEmpty());who.performCommand("wf books");assertTrue(guides(who).isEmpty());
+            assertTrue(who.teleport(new Location(trial,2,70,2)));
+            server.getPluginManager().callEvent(new PlayerChangedWorldEvent(who,world));ticks(2);
+            assertEquals(2,guides(who).size());assertFalse(w.cfg.join());
+        }finally{Files.writeString(path,original);w.applyConfig();}
+    }
+    @Test @Order(37) void recipeChangesAndFeatureTogglesUpdateTheActualCarriedBooks() throws Exception{
+        var path=new java.io.File(w.getDataFolder(),"config.yml").toPath();
+        String original=Files.readString(path);
+        var who=server.addPlayer("Designer");ticks(2);
+        try(var stream=OfflineTest.class.getResourceAsStream("/quick.yml")){
+            String quick=new String(Objects.requireNonNull(stream).readAllBytes(),java.nio.charset.StandardCharsets.UTF_8).replace("\r\n","\n");
+            Files.writeString(path,quick.replace("W: WHEAT, S: STICK","W: WHEAT, S: TORCH")
+                .replace("wheat+SUNFLOWER","wheat+KELP").replace("wheat+KELP\n  leaf:","wheat+SUNFLOWER\n  leaf:")
+                .replace("boss: true","boss: false"));w.applyConfig();
+            var first=pages(who,"工坊手册");var other=pages(who,"观微笔记");
+            checkSize(first);checkSize(other);assertEquals(2,guides(who).size());
+            assertTrue(first.getFirst().contains("5 秒"));assertTrue(first.getFirst().contains("火把 × 1"));
+            assertTrue(other.getFirst().contains("海带"));assertFalse(String.join("",other).contains("南瓜大王"));
+        }finally{Files.writeString(path,original);w.applyConfig();}
+        assertTrue(pages(who,"工坊手册").getFirst().contains("5 分钟"));
+    }
+    @Test @Order(38) void manualReissueWithFullInventoryRetriesOnlyTheMissingVolume(){
+        var who=server.addPlayer("Reissue");ticks(2);
+        var second=guides(who).getLast();full(who);who.getInventory().setItem(25,second);
+        assertTrue(who.performCommand("wf books"));assertEquals(1,guides(who).size());
+        who.getInventory().setItem(4,null);ticks(41);
+        assertEquals(2,guides(who).size());assertEquals(second,who.getInventory().getItem(25));
+        assertFalse(pages(who,"工坊手册").isEmpty());assertFalse(pages(who,"观微笔记").isEmpty());
+    }
+
+    @Test @Order(39) void allRecipesAndCropsFitBothPresetsWithoutSpilling() throws Exception{
+        var path=new java.io.File(w.getDataFolder(),"config.yml").toPath();
+        String original=Files.readString(path);
+        try(var stream=OfflineTest.class.getResourceAsStream("/quick.yml")){
+            for(String raw:List.of(original,new String(Objects.requireNonNull(stream).readAllBytes(),java.nio.charset.StandardCharsets.UTF_8))){
+                Files.writeString(path,raw);
+                Settings c=Settings.load(path.toFile());
+                var craft=GuidePages.workshop(c);var field=GuidePages.field(c);
+                assertEquals(10,craft.size());assertEquals(12,field.size());
+                String joined=String.join("\n",craft)+"\n"+String.join("\n",field);
+                assertFalse(joined.contains("接上页"),joined);
+                for(String recipe:c.recipes().keySet())assertTrue(joined.contains(name(recipe)),recipe);
+                for(String kind:c.cross().values())assertTrue(joined.contains(name(kind)+"种子"),kind);
+                checkSize(craft.stream().map(s->s.replaceAll("§[0-9a-f]","")).toList());
+                checkSize(field.stream().map(s->s.replaceAll("§[0-9a-f]","")).toList());
+            }
+        }finally{Files.writeString(path,original);}
+    }
+    @Test @Order(40) void emptyFeatureSelectionDoesNotTeachDisabledRecipes() throws Exception{
+        var path=new java.io.File(w.getDataFolder(),"config.yml").toPath();
+        String original=Files.readString(path);
+        try{
+            Files.writeString(path,original.replace(": true",": false"));w.applyConfig();
+            var who=server.addPlayer("NoModules");ticks(2);
+            assertEquals(0,w.active.size());
+            for(String title:List.of("工坊手册","观微笔记")){
+                var actual=pages(who,title);
+                assertEquals(1,actual.size());assertTrue(actual.getFirst().contains("暂未开放"));
+                assertFalse(actual.getFirst().contains("/wf recipes"));
+            }
         }finally{Files.writeString(path,original);w.applyConfig();}
     }
 }

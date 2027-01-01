@@ -12,10 +12,7 @@ import org.bukkit.event.block.*;
 import org.bukkit.event.inventory.*;
 import org.bukkit.event.player.*;
 import org.bukkit.inventory.*;
-import org.bukkit.inventory.meta.BookMeta;
-import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
-import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import static cn.craftwork.Items.*;
 
@@ -27,6 +24,7 @@ public class Workshop extends JavaPlugin implements Listener {
     HarvestBoss boss;
     final Set<NamespacedKey> active=new LinkedHashSet<>();
     Exploration explore;
+    Guides guides;
     long timer;
     @Override public void onEnable(){
         try{
@@ -34,12 +32,15 @@ public class Workshop extends JavaPlugin implements Listener {
             cfg=Settings.load(new File(getDataFolder(),"config.yml"));
             stations=new Stations(this);
             farm=new Farm(this);magic=new Magic(this);boss=new HarvestBoss(this);explore=new Exploration(this);
+            guides=new Guides(this);
             recipes(cfg);
-            for(Listener x:List.of(this,farm,stations,magic,boss,explore))getServer().getPluginManager().registerEvents(x,this);
+            for(Listener x:List.of(this,farm,stations,magic,boss,explore,guides))getServer().getPluginManager().registerEvents(x,this);
+            guides.online();
             for(var world:Bukkit.getWorlds())for(var c:world.getLoadedChunks())magic.restore(c);
             getServer().getScheduler().runTaskTimer(this,()->{
                 timer++;
                 magic.tick();
+                if(timer%4==0)guides.retry();
                 if(timer%2==0){stations.tick();boss.tick();}
             },10,10);
             getLogger().info("轻工坊已启用 · "+active.size()+" 条工作台配方，输入 /wf 查看。");
@@ -86,6 +87,7 @@ public class Workshop extends JavaPlugin implements Listener {
         stations.save();
         if(!next.on("boss"))boss.close();
         cfg=next;
+        guides.online();
     }
     @Override public void onDisable(){
         if(boss!=null)boss.close();
@@ -130,14 +132,6 @@ public class Workshop extends JavaPlugin implements Listener {
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
     public void crafter(CrafterCraftEvent e){
         if(e.getBlock().getState() instanceof Crafter c&&tagged(c.getInventory().getContents())||isOurs(e.getRecipe())&&!cfg.in(e.getBlock().getWorld()))e.setCancelled(true);
-    }
-    @EventHandler(priority=EventPriority.MONITOR)
-    public void join(PlayerJoinEvent e){
-        Player p=e.getPlayer();
-        if(cfg.join()&&cfg.in(p.getWorld())&&!p.getPersistentDataContainer().has(INTRO)){
-            msg(p,"想从哪里开始？输入 /wf 看玩法，/wf books 领两本小册子。");
-            p.getPersistentDataContainer().set(INTRO,PersistentDataType.BYTE,(byte)1);
-        }
     }
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
     public void blockBreak(BlockBreakEvent e){
@@ -198,7 +192,7 @@ public class Workshop extends JavaPlugin implements Listener {
                 }
             }
             default->{
-                msg(p,"/wf recipes 工作台配方　 /wf books 两本手册");
+                msg(p,"/wf recipes 工作台配方　 /wf books 补领缺失的指南");
                 line(p,"/wf farm 种田做饭　 /wf helpers 小人与小摊");
                 line(p,"/wf industry 自动补灯　 /wf magic 引路灯　 /wf boss 南瓜大王");
                 line(p,"/wf mine 寻脉镐　 /wf go 界门　 /wf back 返程");
@@ -207,24 +201,6 @@ public class Workshop extends JavaPlugin implements Listener {
         }
     }
     static void line(CommandSender p,String s){p.sendMessage(text(s,NamedTextColor.AQUA));}
-    @SuppressWarnings("deprecation")
-    static ItemStack book(String title,String... pages){
-        var it=ItemStack.of(Material.WRITTEN_BOOK);
-        var m=(BookMeta)it.getItemMeta();
-        m.setTitle(title);m.setAuthor("轻工坊");
-        m.setPages(pages);
-        m.getPersistentDataContainer().set(ID,PersistentDataType.STRING,"guide");
-        it.setItemMeta(m);return it;
-    }
-    void books(Player p){
-        var flag=key("given_books");
-        if(p.getPersistentDataContainer().has(flag)){msg(p,"已经领过，完整帮助常驻 /wf");return;}
-        give(p,book("工坊手册","今天先做一盏灯\n\n/wf recipes\n查看工作台配方。\n\n做个小麦小人，放下就开工。空手右键收货，潜行空手收回。",
-          "第一条生产线\n\n蒸汽锤锻出主轴，另一头接装配机。煤放在锤子里，铜和火把放进装配机。\n\n/wf industry"));
-        give(p,book("观微笔记","试着培育新品种\n\n拿材料潜行右键成熟的小麦。\n\n/wf farm\n查看当前配对。\n\n把收成放进空炼药锅，做一份料理。",
-          "点亮回家的路\n\n拿光杖点沿路的灯笼，摇铃看看。\n\n/wf magic\n\n去田边挑战南瓜大王。\n/wf boss"));
-        p.getPersistentDataContainer().set(flag,PersistentDataType.BYTE,(byte)1);
-    }
     void kit(Player p){
         for(String key:cfg.recipes().keySet())if(cfg.on(Settings.GROUPS.get(key)))give(p,make(key));
         if(cfg.on("mining")){give(p,make("magnet"));give(p,ItemStack.of(Material.IRON_PICKAXE));}
@@ -257,7 +233,7 @@ public class Workshop extends JavaPlugin implements Listener {
             if(!(who instanceof Player p)){msg(who,"在游戏里使用该指令");return true;}
             if(!cfg.in(p.getWorld())){msg(who,"这个世界未开启轻工坊");return true;}
             if(page.equals("kit"))kit(p);
-            if(page.equals("books"))books(p);
+            if(page.equals("books"))guides.deliver(p,true);
             if(page.equals("crown")){
                 var pd=p.getPersistentDataContainer();
                 if(pd.has(TROPHY)){pd.remove(TROPHY);give(p,make("crown"));msg(p,"已取下瓜王冠");}

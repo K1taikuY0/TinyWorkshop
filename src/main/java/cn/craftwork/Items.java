@@ -11,7 +11,7 @@ import net.kyori.adventure.text.format.*;
 import static net.kyori.adventure.text.format.NamedTextColor.*;
 
 final class Items {
-    static final NamespacedKey ID=key("item"), NODE=key("station"), TRAIT=key("animal"), TROPHY=key("trophy"), INTRO=key("intro");
+    static final NamespacedKey ID=key("item"), NODE=key("station"), TRAIT=key("animal"), TROPHY=key("trophy");
     static final Set<String> STATIONS=Set.of("farmer","miner","hammer","assembler","stall");
     static NamespacedKey key(String s){return new NamespacedKey("tinyworkshop",s);}
     static NamespacedKey at(String group,org.bukkit.block.Block b) {

@@ -1,6 +1,6 @@
 name: TinyWorkshop
 main: cn.craftwork.Workshop
-version: '0.1.0'
+version: '0.1.1'
 api-version: '26.3'
 description: 轻工坊 · 朋友服玩法原型
 commands:
