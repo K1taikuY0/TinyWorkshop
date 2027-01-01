@@ -1,4 +1,6 @@
-package cn.craftwork;
+package cn.craftwork.farm;
+
+import cn.craftwork.*;
 import cn.craftwork.rules.Breeding;
 
 import java.util.*;
@@ -64,9 +66,13 @@ final class Farm implements Listener {
             if(p.getGameMode()==GameMode.CREATIVE)return;
             List<ItemStack> drops=new ArrayList<>();
             drops.add(seed(crop,1));
-            if(mature)drops.addAll(rewards(p,crop));
+            if(mature){drops.addAll(rewards(p,crop));recordCrop(p,crop);}
             for(var item:drops)b.getWorld().dropItemNaturally(b.getLocation().clone().add(.5,.2,.5),item);
         });
+    }
+    private void recordCrop(Player p,Breeding.Crop crop){
+        plugin.achieve(p,"harvest");
+        if(crop.kind().equals("firefly")||crop.kind().equals("buoy"))plugin.achieve(p,"rare");
     }
     static List<ItemStack> rewards(Player p,Breeding.Crop crop) {
         List<ItemStack> result=new ArrayList<>();
@@ -78,7 +84,7 @@ final class Farm implements Listener {
         if(!data.has(key)){
             data.set(key,PersistentDataType.BYTE,(byte)1);
             result.add(seed(crop,1));
-            msg(p,"第一次收获"+name(crop.kind())+"，多留一粒给朋友。小麦小人也学会了。");
+            msg(p,"第一次收获"+name(crop.kind())+"，多留一粒给朋友。");
         }
         return result;
     }
@@ -87,7 +93,7 @@ final class Farm implements Listener {
         String id=id(hand);
         if(b.getType()==Material.CAULDRON && id.startsWith("crop_")){
             String kind=id.substring(5);
-            spend(p,1);give(p,meal(kind));tip(p,name("meal_"+kind)+" · "+effect(kind));return true;
+            spend(p,1);give(p,meal(kind));plugin.achieve(p,"cook");tip(p,name("meal_"+kind)+" · "+effect(kind));return true;
         }
         if(b.getType()!=Material.WHEAT)return false;
         Breeding.Crop base=read(b);
@@ -96,6 +102,7 @@ final class Farm implements Listener {
             if(!ripe(b)){tip(p,name(base.kind())+" · "+base.traits()+" · 还在生长");return true;}
             reset(b);
             for(var item:rewards(p,base)) give(p,item);
+            recordCrop(p,base);
             if(p.getPersistentDataContainer().has(TROPHY))Workshop.sparkle(p);
             tip(p,"已收获 "+name(base.kind())+" · 自动留种");
             return true;
@@ -116,6 +123,7 @@ final class Farm implements Listener {
         }
         var child=base.cross(result,pollen,ThreadLocalRandom.current().nextInt(Breeding.TRAITS.size()));
         reset(b);spend(p,1);give(p,seed(child,1));
+        if(!same)plugin.achieve(p,"cross");
         msg(p,name(base.kind())+" → "+name(result)+"种子 · "+child.traits()+"。种到耕地，成熟后空手右键采收。");
         return true;
     }
@@ -130,7 +138,7 @@ final class Farm implements Listener {
         String both=talent(e.getMother())+talent(e.getFather());
         String skills=both.contains("寻菌")&&both.contains("随铃")?"寻菌、随铃":talent(e.getMother());
         pig.getPersistentDataContainer().set(TRAIT,PersistentDataType.STRING,skills);
-        if(e.getBreeder() instanceof Player p)msg(p,"小猪继承了"+skills+"，拿铃铛右键它试试。");
+        if(e.getBreeder() instanceof Player p){plugin.achieve(p,"pig");msg(p,"小猪继承了"+skills+"，拿钟右键它试试。");}
     }
     @EventHandler(priority=EventPriority.HIGH,ignoreCancelled=true)
     public void pig(PlayerInteractEntityEvent e) {

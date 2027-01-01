@@ -1,0 +1,5 @@
+name: WorkshopGuide
+main: cn.craftwork.guide.GuidePlugin
+version: '0.2.0'
+api-version: '26.3'
+depend: [TinyWorkshop]

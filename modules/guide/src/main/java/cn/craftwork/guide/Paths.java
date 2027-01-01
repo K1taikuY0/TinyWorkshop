@@ -1,0 +1,97 @@
+package cn.craftwork.guide;
+
+import cn.craftwork.Workshop;
+import java.util.*;
+import org.bukkit.Material;
+import org.bukkit.entity.Player;
+import org.bukkit.persistence.PersistentDataType;
+import static cn.craftwork.Items.*;
+
+/** A goal observes a real action. Order only controls recommendations, never unlocks interactions. */
+public final class Paths {
+    public record Lane(String id, String title, Material icon) {}
+    public record Step(String id, String lane, String feature, Material icon, String title,
+                       String recipe, String first, String second, String reward) {}
+    public static final List<Lane> LANES=List.of(
+        new Lane("helpers","小人与仓库",Material.BARREL),new Lane("farm","田园杂交",Material.WHEAT),
+        new Lane("industry","自动工坊",Material.PISTON),new Lane("magic","微光灯路",Material.GLOW_BERRIES),
+        new Lane("adventure","野外挑战",Material.IRON_SWORD));
+    private final Workshop core;
+    public Paths(Workshop core){this.core=core;}
+
+    public List<Step> steps(){
+        var c=core.cfg;
+        var one=c.breeding().first();
+        var all=List.of(
+          new Step("helper","helpers","helpers",Material.BARREL,"让小人开工","farmer",
+            "在工作台合成小麦小人","放到地上，桶上方留一格","放下任一小人就完成"),
+          new Step("collect","helpers","helpers",Material.CHEST,"收第一批货","",
+            "空手右键自己的小人木桶","或在工位面板点附近收货","离线也会生产，满仓暂停"),
+          new Step("switch","helpers","farm",Material.WHEAT_SEEDS,"让小人学新品种","",
+            "亲手收获一茬新品种，收空木桶","拿对应种子右键小麦小人","换种后自动生产对应收成"),
+          new Step("upgrade","helpers","helpers",Material.ANVIL,"升级一名小人","",
+            "主手拿 "+c.upgrade()+" 份小麦或粗铁","潜行右键对应小人","升级会缩短生产间隔"),
+          new Step("cross","farm","farm",Material.SUNFLOWER,"培育第一粒种子","",
+            "田里留一株成熟小麦","手拿"+name(one.hand())+"，潜行右键小麦","得到"+name(one.result())+"种子"),
+          new Step("harvest","farm","farm",Material.WHEAT,"首收新品种","",
+            "将新品种种子种在耕地","成熟后空手右键，不用打掉","首次收获额外留一粒种子"),
+          new Step("cook","farm","farm",Material.CAULDRON,"做一份料理","",
+            "摆一个空炼药锅，无需水和火","手拿新品种收成右键空锅","不同收成有各自的料理效果"),
+          new Step("rare","farm","farm",Material.GLOW_INK_SAC,"收获稀有品种","",
+            "杂交图鉴中找到浮标麦或萤叶稻","种下其中一种并亲手收获","交换田间和手中亲本，结果会不同"),
+          new Step("lamp","industry","industry",Material.LANTERN,"手作第一盏灯","lamp",
+            "用工作台做一盏铜矿灯","把成品挂起来或放在地上","这盏灯还能设定常备量"),
+          new Step("forge","industry","industry",Material.ANVIL,"锻出机械主轴","hammer",
+            "锤内放煤或木炭，再放"+inputs(c.processing().hammer()),"留出一格，等 "+c.cycle()+" 秒","产出机械主轴时完成"),
+          new Step("assemble","industry","industry",Material.PISTON,"让装配机工作","assembler",
+            "同一人水平紧贴放置 锤、轴、机","锤供煤，装配机放"+inputs(c.processing().assembler()),"自动产出铜矿灯时完成"),
+          new Step("restock","industry","industry",Material.REDSTONE_BLOCK,"实现自动补灯","lamp",
+            "拿铜矿灯右键装配机，贴红石块","让库存低于 "+c.stock()+" 盏，备好原料","自动补出一盏就完成"),
+          new Step("glow","magic","magic",Material.BLAZE_ROD,"点亮矿洞","wand",
+            "主手拿微光杖","对着空气右键","获得 "+c.light()+" 秒夜视"),
+          new Step("mark","magic","magic",Material.SOUL_LANTERN,"标记一盏路灯","wand",
+            "放一盏灯笼，拿微光杖右键它","潜行右键可取消标记","路过时出现引路微光"),
+          new Step("beacon","magic","magic",Material.BELL,"让钟声传过灯路","wand",
+            "三盏灯笼相隔至多八格，逐盏标记","在第一盏五格内放钟并敲响","铃声传过至少三盏时完成"),
+          new Step("ward","magic","magic",Material.AMETHYST_SHARD,"搭起守夜灯阵","wand",
+            "营火东南西北各隔一格放灯笼","逐盏用杖标记，再拿杖右键营火","给八格内的同伴亮光与恢复"),
+          new Step("prospect","adventure","mining",Material.IRON_PICKAXE,"改装寻脉镐","",
+            "Y="+c.minY()+" 至 "+c.maxY()+" 挖铁找磁铁矿","主手拿镐，副手放矿，潜行点工作台","再潜行右键石头探矿"),
+          new Step("pumpkin","adventure","boss",Material.CARVED_PUMPKIN,"南瓜大王","",
+            "干草捆上放雕刻南瓜","拿小麦潜行右键南瓜，引回稻草人","绊住五秒可反击 · 首胜瓜王冠"),
+          new Step("forge_boss","adventure","boss",Material.BLAST_FURNACE,"熔炉守卫","",
+            "铜块上放高炉，拿煤潜行右键高炉","蓄力时离开红圈，等它过热再打","首胜炉心火种 · 范围急迫"),
+          new Step("tide_boss","adventure","boss",Material.NAUTILUS_SHELL,"回声潜王","",
+            "海晶石上放钟，拿海带潜行右键钟","等它靠近钟，空手敲钟震晕它","首胜回声螺 · 范围水下呼吸"),
+          new Step("pig","farm","animals",Material.CARROT,"培育小猪","",
+            "用胡萝卜给两只成年猪配对","幼崽出生后拿钟右键查看特长","寻菌与随铃有机会同时保留"),
+          new Step("trade","helpers","trade",Material.EMERALD,"和朋友做一笔交易","stall",
+            "让朋友把商品放在小摊左上角","你手持绿宝石潜行右键他的摊位","每颗绿宝石换一件，买家完成"));
+        return all.stream().filter(s->core.on(s.feature))
+          .filter(s->!s.id.equals("switch")||core.on("helpers"))
+          .filter(s->!s.id.equals("upgrade")||c.maxLevel()>1)
+          .filter(s->!s.id.equals("prospect")||c.mineralChance()>0).toList();
+    }
+    public boolean done(Player p,Step s){
+        if(core.done(p,s.id))return true;
+        var pd=p.getPersistentDataContainer();
+        return switch(s.id){
+            case "pumpkin" -> pd.has(key("first_win"));
+            case "harvest" -> core.cfg.breeding().routes().stream().anyMatch(r->pd.has(key("grown_"+r.result())));
+            case "rare" -> pd.has(key("grown_firefly"))||pd.has(key("grown_buoy"));
+            default -> false;
+        };
+    }
+    public List<Step> lane(String lane){return steps().stream().filter(s->s.lane.equals(lane)).toList();}
+    public int completed(Player p){return (int)steps().stream().filter(s->done(p,s)).count();}
+    public Step byId(String id){return steps().stream().filter(s->s.id.equals(id)).findFirst().orElse(null);}
+    public Step next(Player p){
+        var list=steps().stream().filter(s->!done(p,s)).toList();
+        String focus=p.getPersistentDataContainer().getOrDefault(key("tracked_goal"),PersistentDataType.STRING,"");
+        for(var step:list)if(step.id.equals(focus))return step;
+        // Open parallel tracks before asking someone to wait for a helper or find another player.
+        for(var id:List.of("helper","cross","harvest","cook","collect","glow","lamp","forge","assemble","mark","pumpkin"))
+            for(var step:list)if(step.id.equals(id))return step;
+        return list.isEmpty()?null:list.getFirst();
+    }
+}

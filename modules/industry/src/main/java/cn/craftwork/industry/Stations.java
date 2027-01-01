@@ -1,4 +1,6 @@
-package cn.craftwork;
+package cn.craftwork.industry;
+
+import cn.craftwork.*;
 import cn.craftwork.rules.Crafting;
 import cn.craftwork.rules.Breeding;
 import cn.craftwork.rules.Production;
@@ -20,7 +22,7 @@ import static cn.craftwork.Items.*;
 final class Stations implements Listener {
     final Workshop plugin;
     final StationStore db;
-    private final MachineRunner machines=new MachineRunner(this);
+    final MachineRunner machines=new MachineRunner(this);
     final Map<String,Node> all=new LinkedHashMap<>();
     final Map<String,Node> where=new HashMap<>();
     final Map<String,ArmorStand> models=new HashMap<>();
@@ -153,6 +155,7 @@ final class Stations implements Listener {
         if(!e.canBuild())return;
         Block b=e.getBlockPlaced();
         var it=e.getItemInHand();String id=id(it);
+        if(id.equals("lamp"))plugin.achieve(e.getPlayer(),"lamp");
         if(b.getType()==Material.IRON_BARS) {
             var pd=b.getChunk().getPersistentDataContainer();
             if(id.equals("shaft"))pd.set(at("shaft",b),PersistentDataType.BYTE,(byte)1);
@@ -168,6 +171,7 @@ final class Stations implements Listener {
         barrel.getPersistentDataContainer().set(NODE,PersistentDataType.STRING,a.token);
         barrel.update(false,false);
         all.put(a.token,a);where.put(a.position,a);changed();
+        if(helper(id))plugin.achieve(e.getPlayer(),"helper");
         msg(e.getPlayer(),switch(id){
             case "miner","farmer"->name(id)+"开工。空手收货，潜行空手收回。";
             case "hammer"->"放入"+inputs(plugin.cfg.processing().hammer())+"，用煤或木炭锻主轴。";
@@ -185,7 +189,9 @@ final class Stations implements Listener {
     boolean click(Player p,Block b,ItemStack hand){
         Node a=find(b);if(a==null)return false;
         if(!a.mine(p)){
-            if(a.kind.equals("stall")&&plugin.cfg.on("trade"))buy(p,b);
+            if(a.kind.equals("stall")&&plugin.cfg.on("trade")&&hand.getType().isAir()&&plugin.panel().isPresent())
+                new StationPanels(this).show(p,b);
+            else if(a.kind.equals("stall")&&plugin.cfg.on("trade"))buy(p,b);
             else tip(p,"这是其他玩家的工位");
             return true;
         }
@@ -199,28 +205,20 @@ final class Stations implements Listener {
                 a.limit=a.limit==0?plugin.cfg.stock():0;
                 changed();tip(p,a.limit==0?"已取消常备数量":"常备 "+a.limit+" 盏 · 把红石块放在装配机旁");return true;
             }
+            if(hand.getType().isAir()&&!a.kind.equals("stall"))tip(p,machines.status(a,b,plugin.cfg));
             return false;
         }
         if(!plugin.cfg.on("helpers")){tip(p,"小人暂停中，可空手潜行收回");return true;}
         long now=System.currentTimeMillis();
         a.settle(now,plugin.cfg);dirty=true;
         if(hand.getType().isAir()){
-            int before=a.store.count();
-            ItemStack item=produce(a.product,1);
-            int k=Math.min(before,room(p.getInventory(),item));
-            if(k>0) {
-                put(p.getInventory(),item,k);
-                a.store=new Production.Stock(before-k,a.store.tick());
-                changed();
-            }
-            long wait=Math.max(1,(a.period(plugin.cfg)-Math.max(0,now-a.store.tick())+999)/1000);
-            tip(p,(before>0&&k==0?"背包已满":"收获 "+label(a.product)+" × "+k)+" · 库存 "+a.store.count()+" · "+wait+" 秒后再收");
+            collectOne(p,a,now);
         }else if(p.isSneaking()&&plain(hand,a.kind.equals("miner")?Material.RAW_IRON:Material.WHEAT)){
             if(a.level>=plugin.cfg.maxLevel())tip(p,"小人已满级");
             else if(hand.getAmount()<plugin.cfg.upgrade())tip(p,"手持 "+plugin.cfg.upgrade()+" 份材料即可升级");
             else {
                 spend(p,plugin.cfg.upgrade());a.level++;a.store=new Production.Stock(a.store.count(),now);
-                removeModel(a);changed();tip(p,"已升级 Lv."+a.level+" · 每 "+(a.period(plugin.cfg)/1000)+" 秒一份");
+                removeModel(a);changed();plugin.achieve(p,"upgrade");tip(p,"已升级 Lv."+a.level+" · 每 "+(a.period(plugin.cfg)/1000)+" 秒一份");
             }
         }else if(a.kind.equals("farmer")&&(id(hand).startsWith("seed_")||plain(hand,Material.WHEAT_SEEDS))){
             String target=id(hand).isEmpty()?"wheat":Breeding.Crop.parse(id(hand).substring(5)).kind();
@@ -228,33 +226,51 @@ final class Stations implements Listener {
             else if(!target.equals("wheat")&&(!plugin.cfg.on("farm")||!p.getPersistentDataContainer().has(key("grown_"+target))))
                 tip(p,"自己先种出并收获一茬");
             else if(!a.product.equals(target)){
-                a.product=target;a.store=new Production.Stock(0,now);removeModel(a);changed();tip(p,"改种 "+label(target));
+                a.product=target;a.store=new Production.Stock(0,now);removeModel(a);changed();if(!target.equals("wheat"))plugin.achieve(p,"switch");tip(p,"改种 "+label(target));
             }
         }else tip(p,"空手收货 · 潜行空手收回 · 潜行手持 "+plugin.cfg.upgrade()+" 份"+(a.kind.equals("miner")?"粗铁":"小麦")+"升级");
         return true;
     }
-    void buy(Player p,Block b) {
+    void collectOne(Player p,Node a,long now){
+            int before=a.store.count();
+            ItemStack item=produce(a.product,1);
+            int k=Math.min(before,room(p.getInventory(),item));
+            if(k>0) {
+                put(p.getInventory(),item,k);
+                a.store=new Production.Stock(before-k,a.store.tick());
+                plugin.achieve(p,"collect");
+                changed();
+            }
+            long wait=Math.max(1,(a.period(plugin.cfg)-Math.max(0,now-a.store.tick())+999)/1000);
+            tip(p,(before>0&&k==0?"背包已满":"收获 "+label(a.product)+" × "+k)+" · 库存 "+a.store.count()+" · "+wait+" 秒后再收");
+    }
+    void buy(Player p,Block b) {buy(p,b,null);}
+    void buy(Player p,Block b,ItemStack expected) {
         if(!(b.getState() instanceof Barrel barrel))return;
         var inv=barrel.getInventory();
         var good=inv.getItem(0);
         if(good==null||good.getType().isAir()||good.getType()==Material.EMERALD||good.getPersistentDataContainer().has(LINK)){
             tip(p,"摊主还没上架可售物品");return;
         }
+        if(expected!=null&&!good.isSimilar(expected)){msg(p,"摊位商品变了，请重新确认。");return;}
         String title=id(good);
         String label=title.isEmpty()?good.getType().name():title.startsWith("seed_")?name(Breeding.Crop.parse(title.substring(5)).kind())+"种子":
             title.startsWith("crop_")?name(title.substring(5)):name(title);
-        if(!p.isSneaking()||!plain(p.getInventory().getItemInMainHand(),Material.EMERALD)){
+        if(expected==null&&(!p.isSneaking()||!plain(p.getInventory().getItemInMainHand(),Material.EMERALD))){
             tip(p,label+" × 1 · 手持 1 颗绿宝石潜行右键购买");return;
         }
         if(System.currentTimeMillis()-bought.getOrDefault(p.getUniqueId(),0L)<600)return;
         if(room(p.getInventory(),good)<1||room(inv,ItemStack.of(Material.EMERALD))<1){
             tip(p,"背包或收款格已满");return;
         }
+        if(expected!=null&&!StationPanels.pay(p,Material.EMERALD,1)){msg(p,"请准备一颗普通绿宝石。");return;}
         var one=good.clone();one.setAmount(1);
         var rem=good.clone();
         if(rem.getAmount()>1){rem.setAmount(rem.getAmount()-1);inv.setItem(0,rem);}else inv.setItem(0,null);
-        spend(p,1);put(p.getInventory(),one,1);
+        if(expected==null)spend(p,1);
+        put(p.getInventory(),one,1);
         inv.addItem(ItemStack.of(Material.EMERALD));
+        plugin.achieve(p,"trade");
         bought.put(p.getUniqueId(),System.currentTimeMillis());tip(p,"购得 "+label+" × 1");
     }
     void take(Block b,Node a,Player p){
@@ -317,6 +333,59 @@ final class Stations implements Listener {
 
     void runMachine(Node node,Block block){
         machines.run(node,block,plugin.cfg);
+    }
+    List<WorkshopView.Entry> entries(Player p){
+        List<WorkshopView.Entry> rows=new ArrayList<>();
+        long now=System.currentTimeMillis();
+        for(var a:all.values()){
+            if(!a.mine(p)||a.position.isEmpty())continue;
+            String[] coords=a.position.split(":");
+            var world=Bukkit.getWorld(UUID.fromString(coords[0]));
+            String location=(world==null?"未加载世界":world.getName())+"  "+coords[1]+" "+coords[2]+" "+coords[3];
+            Block b=a.block();
+            String state,hint;
+            Material icon;
+            if(helper(a.kind)){
+                icon=a.kind.equals("farmer")?Material.WHEAT:Material.RAW_IRON;
+                boolean paused=world==null||!plugin.cfg.in(world)||!plugin.cfg.on("helpers")||
+                    (!plugin.on("farm")&&!Set.of("wheat","iron").contains(a.product));
+                var stock=paused?a.store:a.store.advance(now,a.period(plugin.cfg),plugin.cfg.capacity());
+                long wait=Math.max(1,(a.period(plugin.cfg)-Math.max(0,now-stock.tick())+999)/1000);
+                state=label(a.product)+" "+stock.count()+"/"+plugin.cfg.capacity()+" · Lv."+a.level;
+                hint=paused?"暂停生产":stock.count()>=plugin.cfg.capacity()?"仓库已满 · 请收货":"下份约 "+wait+" 秒";
+            }else if(a.kind.equals("stall")){
+                icon=Material.EMERALD;
+                state="小摊 · 每件 1 颗绿宝石";
+                hint="左上格放商品，留空格收款";
+            }else{
+                icon=a.kind.equals("hammer")?Material.ANVIL:Material.PISTON;
+                state=b==null?"区块未加载 · 暂停":find(b)!=a?"找不到对应工位":machines.status(a,b,plugin.cfg);
+                hint=a.kind.equals("hammer")?"剩余蒸汽 "+a.charge+" 次":a.limit>0?"常备 "+a.limit+" 盏":"连续生产";
+            }
+            rows.add(new WorkshopView.Entry(icon,name(a.kind),location,state,hint));
+        }
+        return List.copyOf(rows);
+    }
+    int collect(Player p){
+        if(!plugin.cfg.on("helpers")||!plugin.cfg.in(p.getWorld())||p.isDead()||p.getGameMode()==GameMode.SPECTATOR)return 0;
+        long now=System.currentTimeMillis();
+        int total=0;
+        for(var a:where.values()){
+            if(!helper(a.kind)||!a.mine(p))continue;
+            var b=a.block();
+            if(b==null||!b.getWorld().equals(p.getWorld())||b.getLocation().distanceSquared(p.getLocation())>48*48||find(b)!=a)continue;
+            a.settle(now,plugin.cfg);
+            dirty=true;
+            var item=produce(a.product,1);
+            int k=Math.min(room(p.getInventory(),item),a.store.count());
+            if(k>0){
+                put(p.getInventory(),item,k);
+                a.store=new Production.Stock(a.store.count()-k,a.store.tick());
+                total+=k;
+            }
+        }
+        if(total>0){changed();plugin.achieve(p,"collect");}
+        return total;
     }
     void tick(){
         clock++;

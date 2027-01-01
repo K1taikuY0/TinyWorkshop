@@ -1,4 +1,6 @@
-package cn.craftwork;
+package cn.craftwork.industry;
+
+import cn.craftwork.*;
 
 import cn.craftwork.rules.Breeding;
 import cn.craftwork.rules.Crafting;

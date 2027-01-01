@@ -40,12 +40,6 @@ def binary(name):
     result=shutil.which(name,path=str(Path(root)/'bin') if root else None)
     if not result:raise SystemExit('Install JDK 25, missing '+name)
     return result
-def guide_preview():
-    # Only render text that the tests read back from the two signed books.
-    books=[(BUILD/(title+'.txt')).read_text('utf-8').split('\n\n-----\n\n') for title in ('工坊手册','观微笔记')]
-    template=(BASE/'tools'/'preview.html').read_text('utf-8')
-    data=json.dumps(books,ensure_ascii=False).replace('<','\\u003c')
-    (BUILD/'新手指南.html').write_text(template.replace('/*BOOK_DATA*/[]',data),encoding='utf-8')
 def check_rules():
     """Keep the gameplay layer usable in a plain Java project, without Paper on the classpath."""
     with tempfile.TemporaryDirectory(dir=BUILD,prefix='rules-') as tmp:
@@ -80,33 +74,44 @@ def run():
         stage=Path(tmp);libs=stage/'api';libs.mkdir()
         read_libraries(paper,libs);read_libraries(vanilla,libs)
         if not (libs/API).exists():raise SystemExit('Paper 26.3 API not found')
-        def compile_to(kind,cp):
-            dst=stage/kind
+        def compile_to(kind,cp,folder=BASE):
+            dst=stage/((folder.name if folder!=BASE else 'core')+'-'+kind)
             dst.mkdir()
-            src=BASE/'src'/kind
+            src=folder/'src'/kind
             files=sorted(str(p) for p in (src/'java').rglob('*.java'))
+            if not files:raise SystemExit('No Java source under '+str(folder))
             subprocess.run([javac,'-J-Duser.language=en','-encoding','UTF-8','-proc:none','--release','25','-cp',cp,'-d',str(dst),*files],check=True)
-            shutil.copytree(src/'resources',dst,dirs_exist_ok=True)
+            if (src/'resources').exists():shutil.copytree(src/'resources',dst,dirs_exist_ok=True)
             return dst
-        classes=compile_to('main',str(libs/'*'))
-        version=re.search(r"(?m)^version: '([0-9]+\.[0-9]+\.[0-9]+)'\s*$",(classes/'plugin.yml').read_text('utf-8'))
-        if not version:raise SystemExit('Set a numeric version in plugin.yml')
-        jar=stage/('TinyWorkshop-'+version[1]+'.jar')
-        with zipfile.ZipFile(jar,'w') as archive:
-            for path in sorted(classes.rglob('*')):
-                if path.is_file():
-                    info=zipfile.ZipInfo(path.relative_to(classes).as_posix(),(2027,1,1,0,0,0))
-                    info.compress_type=zipfile.ZIP_DEFLATED
-                    archive.writestr(info,path.read_bytes())
+        def plugin(folder,cp):
+            classes=compile_to('main',cp,folder)
+            manifest=(classes/'plugin.yml').read_text('utf-8')
+            name=re.search(r'(?m)^name: ([A-Za-z0-9]+)$',manifest)[1]
+            version=re.search(r"(?m)^version: '([0-9]+\.[0-9]+\.[0-9]+)'",manifest)[1]
+            jar=stage/(name+'-'+version+'.jar')
+            with zipfile.ZipFile(jar,'w') as archive:
+                for path in sorted(classes.rglob('*')):
+                    if path.is_file():
+                        info=zipfile.ZipInfo(path.relative_to(classes).as_posix(),(2027,1,1,0,0,0))
+                        info.compress_type=zipfile.ZIP_DEFLATED
+                        archive.writestr(info,path.read_bytes())
+            return jar
+        api=str(libs/'*')
+        core=plugin(BASE,api)
+        # Compile each leaf in isolation. No sibling jar or shared source tree on its classpath.
+        jars=[core]
+        for folder in sorted((BASE/'modules').iterdir()):
+            if (folder/'src/main/resources/plugin.yml').is_file():
+                jars.append(plugin(folder,os.pathsep.join([str(core),api])))
         if a.test:
             testlibs=stage/'testlib';testlibs.mkdir()
             for group,name,v,sha in TEST_LIBS:
                 url='https://repo.maven.apache.org/maven2/'+group.replace('.','/')+'/'+name+'/'+v+'/'+name+'-'+v+'.jar'
                 file=dependency(a.test_libs,url,sha,a.offline)
                 shutil.copyfile(file,testlibs/file.name)
-            cp=os.pathsep.join(map(str,[jar,libs/'*',testlibs/'*']))
+            cp=os.pathsep.join(map(str,[*jars,libs/'*',testlibs/'*']))
             tests=compile_to('test',cp)
-            args=[java,'-Dfile.encoding=UTF-8','-Djava.awt.headless=true','-Dstdout.encoding=UTF-8','-Dstderr.encoding=UTF-8','-Dtinyworkshop.preview='+str(BUILD),'-cp',cp+os.pathsep+str(tests),
+            args=[java,'-Dfile.encoding=UTF-8','-Djava.awt.headless=true','-Dstdout.encoding=UTF-8','-Dstderr.encoding=UTF-8','-Dtinyworkshop.jars='+str(stage),'-cp',cp+os.pathsep+str(tests),
              'org.junit.platform.console.ConsoleLauncher','execute','--disable-ansi-colors','--details=tree','--fail-if-no-tests','--select-class=cn.craftwork.OfflineTest']
             res=subprocess.run(args,cwd=stage,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
             output=res.stdout.decode('utf-8','replace').replace('\r\n','\n')
@@ -114,7 +119,12 @@ def run():
             (BUILD/'test-results.txt').write_text(output,encoding='utf-8')
             if res.returncode or not re.search(r'\[\s*[1-9]\d* tests successful',output) or re.search(r'\[\s*[1-9]\d* tests (?:skipped|aborted|failed)',output):
                 raise SystemExit('Offline tests did not all pass')
-            guide_preview()
-        shutil.copyfile(jar,BUILD/jar.name)
-        print(jar.name,hashlib.sha256(jar.read_bytes()).hexdigest())
+        plugins=BUILD/'plugins'
+        plugins.mkdir(exist_ok=True)
+        with zipfile.ZipFile(BUILD/('TinyWorkshop-'+core.stem.split('-')[-1]+'-plugins.zip'),'w') as bundle:
+            for jar in jars:
+                shutil.copyfile(jar,plugins/jar.name)
+                info=zipfile.ZipInfo(jar.name,(2027,1,1,0,0,0))
+                bundle.writestr(info,jar.read_bytes())
+                print(jar.name,hashlib.sha256(jar.read_bytes()).hexdigest())
 if __name__=='__main__':run()

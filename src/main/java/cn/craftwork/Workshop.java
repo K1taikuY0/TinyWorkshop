@@ -17,33 +17,65 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import static cn.craftwork.Items.*;
 
 public class Workshop extends JavaPlugin implements Listener {
-    Settings cfg;
-    Stations stations;
-    Farm farm;
-    Magic magic;
-    HarvestBoss boss;
+    private final Map<String,WorkshopModule> featureOwners=new LinkedHashMap<>();
+    private final List<WorkshopModule> modules=new ArrayList<>();
+    public Settings cfg;
     final Set<NamespacedKey> active=new LinkedHashSet<>();
-    Exploration explore;
-    Guides guides;
     long timer;
+    public boolean installed(String feature){return featureOwners.containsKey(feature);}
+    public boolean on(String feature){return installed(feature)&&(feature.equals("guide")||cfg.on(feature));}
+    public boolean recipeOn(String id){
+        return cn.craftwork.rules.Crafting.PRODUCTS.stream().anyMatch(p->p.id().equals(id)&&on(p.feature()));
+    }
+    public Optional<Panel> panel(){
+        return modules.stream().filter(Panel.class::isInstance).map(Panel.class::cast).findFirst();
+    }
+    public Optional<WorkshopView> sites(){
+        return modules.stream().filter(WorkshopView.class::isInstance).map(WorkshopView.class::cast).findFirst();
+    }
+    void attach(WorkshopModule part){
+        for(String f:part.features())if(featureOwners.containsKey(f))throw new IllegalStateException("重复模块 "+f);
+        modules.add(part);
+        for(String f:part.features())featureOwners.put(f,part);
+        try{recipes(cfg);}catch(RuntimeException ex){detach(part);throw ex;}
+        getLogger().info("接入 "+part.getName()+" · "+active.size()+" 条工作台配方");
+    }
+    void detach(WorkshopModule part){
+        if(!modules.remove(part))return;
+        featureOwners.values().removeIf(m->m==part);
+        if(isEnabled()&&getServer().isPrimaryThread())recipes(cfg);
+    }
+    public boolean done(Player p,String event){
+        return p.getPersistentDataContainer().has(key("done_"+event));
+    }
+    public void achieve(Player p,String event){
+        if(p==null||!p.isOnline()||!cfg.in(p.getWorld())||done(p,event))return;
+        p.getPersistentDataContainer().set(key("done_"+event),org.bukkit.persistence.PersistentDataType.BYTE,(byte)1);
+        var guide=featureOwners.get("guide");
+        if(guide!=null)guide.achieved(p,event);
+    }
+    public boolean dispatch(CommandSender sender,String action,String... args){
+        for(var part:List.copyOf(modules))if(part.command(sender,action,args))return true;
+        return false;
+    }
     @Override public void onEnable(){
         try{
             saveDefaultConfig();
+            if(!new File(getDataFolder(),"art.yml").exists())saveResource("art.yml",false);
             cfg=Settings.load(new File(getDataFolder(),"config.yml"));
-            stations=new Stations(this);
-            farm=new Farm(this);magic=new Magic(this);boss=new HarvestBoss(this);explore=new Exploration(this);
-            guides=new Guides(this);
-            recipes(cfg);
-            for(Listener x:List.of(this,farm,stations,magic,boss,explore,guides))getServer().getPluginManager().registerEvents(x,this);
-            guides.online();
-            for(var world:Bukkit.getWorlds())for(var c:world.getLoadedChunks())magic.restore(c);
+            Art.replace(Art.load(new File(getDataFolder(),"art.yml")));
+            getServer().getPluginManager().registerEvents(this,this);
             getServer().getScheduler().runTaskTimer(this,()->{
                 timer++;
-                magic.tick();
-                if(timer%4==0)guides.retry();
-                if(timer%2==0){stations.tick();boss.tick();}
+                for(var part:List.copyOf(modules)){
+                    try{part.pulse(timer);}
+                    catch(RuntimeException ex){
+                        getLogger().log(Level.SEVERE,part.getName()+" 运行异常，已单独停用",ex);
+                        getServer().getPluginManager().disablePlugin(part);
+                    }
+                }
             },10,10);
-            getLogger().info("轻工坊已启用 · "+active.size()+" 条工作台配方，输入 /wf 查看。");
+            getLogger().info("轻工坊核心已启用 · /wf status 查看模块");
         }catch(Exception ex){
             getLogger().log(Level.SEVERE,"轻工坊启动失败，请先检查配置",ex);
             getServer().getPluginManager().disablePlugin(this);
@@ -57,7 +89,7 @@ public class Workshop extends JavaPlugin implements Listener {
         List<ShapedRecipe> pending=new ArrayList<>();
         for(var entry:settings.recipes().entrySet()){
             String id=entry.getKey();
-            if(!settings.recipeEnabled(id))continue;
+            if(!recipeOn(id))continue;
             var pattern=entry.getValue();
             var recipe=new ShapedRecipe(key(id),make(id));
             recipe.shape(pattern.pattern());
@@ -73,24 +105,28 @@ public class Workshop extends JavaPlugin implements Listener {
     void applyConfig() throws Exception {
         var next=Settings.load(new File(getDataFolder(),"config.yml"));
         var old=cfg;
-        try{recipes(next);}catch(Exception ex){recipes(old);throw ex;}
-        long now=System.currentTimeMillis();
-        stations.settle(now);
-        for(var a:stations.all.values()){
-            stations.removeModel(a);
-            if(Stations.helper(a.kind)&&!a.position.isEmpty()&&a.period(old)!=a.period(next)){
-                a.store=a.store.retime(now,a.period(old),a.period(next));
-            }
-        }
-        stations.save();
-        if(!next.on("boss"))boss.close();
+        var art=Art.load(new File(getDataFolder(),"art.yml"));
+        var saved=Art.replace(art);
         cfg=next;
-        guides.online();
+        try{recipes(next);}
+        catch(Exception ex){cfg=old;Art.replace(saved);recipes(old);throw ex;}
+        for(var part:List.copyOf(modules))part.settingsChanged(old);
     }
     @Override public void onDisable(){
-        if(boss!=null)boss.close();
-        if(stations!=null)stations.close();
-        clearRecipes();
+        clearRecipes();Art.replace(Map.of());featureOwners.clear();modules.clear();
+    }
+    public boolean use(Player p,Block block,ItemStack stack){
+        for(var part:modules)if(part.use(p,block,stack))return true;
+        return false;
+    }
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
+    public void reserved(BlockPlaceEvent event){
+        var item=id(event.getItemInHand());
+        if(item.isEmpty())return;
+        if(!cfg.in(event.getBlock().getWorld())){event.setCancelled(true);return;}
+        boolean ok=cn.craftwork.rules.Crafting.isStation(item)?recipeOn(item)
+            : item.equals("shaft")||item.equals("lamp")?on("industry"):item.startsWith("seed_")&&on("farm");
+        if(!ok)event.setCancelled(true);
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
     public void interact(PlayerInteractEvent e) {
@@ -101,7 +137,7 @@ public class Workshop extends JavaPlugin implements Listener {
         if(!cfg.in(p.getWorld())){
             if(!id(it).isEmpty())e.setCancelled(true);return;
         }
-        if(stations.click(p,b,it)||farm.click(p,b,it)||magic.click(p,b,it)||boss.click(p,b,it)||explore.click(p,b,it))e.setCancelled(true);
+        if(use(p,b,it))e.setCancelled(true);
         else if(id(it).startsWith("crop_")||id(it).equals("crown")||id(it).equals("wand")||
              id(it).equals("meal_glow")||id(it).equals("meal_buoy"))e.setUseItemInHand(Event.Result.DENY);
     }
@@ -112,7 +148,7 @@ public class Workshop extends JavaPlugin implements Listener {
         var p=e.getPlayer();
         if(!cfg.in(p.getWorld())||p.getGameMode()==GameMode.SPECTATOR)return;
         ItemStack it=p.getInventory().getItemInMainHand();
-        if(magic.click(p,null,it)||id(it).startsWith("crop_")||id(it).equals("crown"))e.setCancelled(true);
+        if(use(p,null,it)||id(it).startsWith("crop_")||id(it).equals("crown"))e.setCancelled(true);
     }
     static boolean tagged(ItemStack[] matrix){
         for(ItemStack item:matrix)if(!id(item).isEmpty())return true;
@@ -136,12 +172,7 @@ public class Workshop extends JavaPlugin implements Listener {
         if(e.getBlock().getType()==Material.WHEAT&&e.getPlayer().getPersistentDataContainer().has(TROPHY)&&cfg.in(e.getPlayer().getWorld()))
             sparkle(e.getPlayer());
     }
-    static void sparkle(Player p){p.getWorld().spawnParticle(Particle.WAX_ON,p.getLocation().clone().add(0,1.9,0),12,.35,.15,.35,.01);}
-    @EventHandler
-    public void quit(PlayerQuitEvent e){
-        UUID who=e.getPlayer().getUniqueId();
-        magic.cooldowns.remove(who);stations.bought.remove(who);explore.cooldown.remove(who);
-    }
+    public static void sparkle(Player p){p.getWorld().spawnParticle(Particle.WAX_ON,p.getLocation().clone().add(0,1.9,0),12,.35,.15,.35,.01);}
     void guide(CommandSender p,String page){
         switch(page){
             case "mine"->{
@@ -165,11 +196,14 @@ public class Workshop extends JavaPlugin implements Listener {
             case "boss"->{
                 msg(p,"平地上放干草捆，上面叠雕刻南瓜，留出五格空地。");
                 line(p,"手持小麦潜行右键南瓜开战。把它引到稻草人旁，趁绊住的五秒反击。");
-                line(p,"朋友直接出手加入。首胜领瓜王冠，手持潜行右键佩戴，/wf crown 取回。");
+                line(p,"铜块上放高炉，手持煤炭潜行右键。躲开熔炉守卫的红圈，首胜得炉心火种。");
+                line(p,"海晶石上放钟，手持海带潜行右键。引回声潜王靠近钟并敲响，首胜得回声螺。");
+                line(p,"朋友直接出手加入。南瓜首胜领瓜王冠，手持潜行右键佩戴，/wf crown 取回。");
             }
             case "magic"->{
                 msg(p,"光杖右键获得 "+cfg.light()+" 秒夜视。对灯笼使用留下引路标记，潜行可清除。");
                 line(p,"每隔八格内标记一盏，离第一盏五格内摇铃，沿线会依次闪光。");
+                line(p,"守夜灯阵 · 营火四面同高两格处各标记一盏灯，拿杖点燃着的营火。");
                 line(p,"吃潮米饭团可水下呼吸。手持路标餐包右键地面给朋友留下一分钟路标。");
             }
             case "helpers"->{
@@ -181,7 +215,7 @@ public class Workshop extends JavaPlugin implements Listener {
             case "recipes"->{
                 msg(p,"工作台图案从上往下读，点号是空位，斜线换行。");
                 for(var e:cfg.recipes().entrySet()){
-                    if(!cfg.recipeEnabled(e.getKey()))continue;
+                    if(!recipeOn(e.getKey()))continue;
                     var r=e.getValue();
                     StringBuilder sb=new StringBuilder(name(e.getKey())+"　"+r.diagram()+"　");
                     r.keys().forEach((ch,m)->sb.append(ch).append("=").append(name(m)).append("  "));
@@ -189,9 +223,10 @@ public class Workshop extends JavaPlugin implements Listener {
                 }
             }
             default->{
-                msg(p,"/wf recipes 工作台配方　 /wf books 补领缺失的指南");
+                msg(p,"/wf 打开面板　/wf compass 补领指南针　/wf recipes 工作台配方");
+                line(p,"/wf next 下一步　/wf orders 每日委托　/wf stations 我的工位");
                 line(p,"/wf farm 种田做饭　 /wf helpers 小人与小摊");
-                line(p,"/wf industry 自动补灯　 /wf magic 引路灯　 /wf boss 南瓜大王");
+                line(p,"/wf industry 自动补灯　 /wf magic 引路灯　 /wf boss 三场首领战");
                 line(p,"/wf mine 寻脉镐　 /wf go 界门　 /wf back 返程");
                 if(p.hasPermission("tinyworkshop.manage"))line(p,"管理 · /wf kit 试玩材料　 /wf reload 重载配置");
             }
@@ -199,9 +234,9 @@ public class Workshop extends JavaPlugin implements Listener {
     }
     static void line(CommandSender p,String s){p.sendMessage(text(s,NamedTextColor.AQUA));}
     void kit(Player p){
-        for(String key:cfg.recipes().keySet())if(cfg.recipeEnabled(key))give(p,make(key));
-        if(cfg.on("mining")){give(p,make("magnet"));give(p,ItemStack.of(Material.IRON_PICKAXE));}
-        if(cfg.on("gates")){give(p,ItemStack.of(Material.COPPER_BLOCK));give(p,ItemStack.of(Material.LODESTONE));}
+        for(String key:cfg.recipes().keySet())if(recipeOn(key))give(p,make(key));
+        if(on("mining")){give(p,make("magnet"));give(p,ItemStack.of(Material.IRON_PICKAXE));}
+        if(on("gates")){give(p,ItemStack.of(Material.COPPER_BLOCK));give(p,ItemStack.of(Material.LODESTONE));}
         for(Material m:List.of(Material.WHEAT,Material.RAW_IRON,Material.IRON_INGOT,Material.COPPER_INGOT,Material.TORCH,Material.COAL))
             give(p,ItemStack.of(m,16));
         for(Material m:List.of(Material.SUNFLOWER,Material.GLOW_BERRIES,Material.KELP,Material.LILY_PAD,Material.WHEAT_SEEDS))
@@ -221,29 +256,35 @@ public class Workshop extends JavaPlugin implements Listener {
             catch(Exception ex){msg(who,"未更新，检查配置。"+ex.getMessage());getLogger().warning("重载错误 "+ex);}
             return true;
         }
-        if(Set.of("go","setgate","back").contains(page)){
-            if(who instanceof Player p)explore.gate(p,page,args.length>1?args[1].toLowerCase(Locale.ROOT):"");
-            else msg(who,"请在游戏里使用该指令");
+        if(page.equals("status")){
+            msg(who,"轻工坊 "+getPluginMeta().getVersion()+" · "+active.size()+" 条配方 · "+modules.size()+" 个玩法插件");
+            for(var m:modules)line(who,m.getName()+" "+m.getPluginMeta().getVersion()+" · "+
+                String.join("、",m.features().stream().sorted().filter(this::on).toList()));
             return true;
         }
-        if(Set.of("kit","books","crown").contains(page)){
-            if(!(who instanceof Player p)){msg(who,"在游戏里使用该指令");return true;}
+        if(dispatch(who,page,args))return true;
+        if(page.equals("kit")){
+            if(!(who instanceof Player p)){msg(who,"请在游戏里使用该指令");return true;}
             if(!cfg.in(p.getWorld())){msg(who,"这个世界未开启轻工坊");return true;}
-            if(page.equals("kit"))kit(p);
-            if(page.equals("books"))guides.deliver(p,true);
-            if(page.equals("crown")){
-                var pd=p.getPersistentDataContainer();
-                if(pd.has(TROPHY)){pd.remove(TROPHY);give(p,make("crown"));msg(p,"已取下瓜王冠");}
-                else msg(p,"还没佩戴瓜王冠");
-            }
-        }else guide(who,page);
+            kit(p);return true;
+        }
+        if(Set.of("go","setgate","back","crown","books","compass","start","orders","next","stations","collect","menu").contains(page)){
+            msg(who,"这项功能的插件未安装，/wf status 可查看。");return true;
+        }
+        var group=switch(page){
+            case "farm","helpers","magic","industry","boss"->page;
+            case "mine"->"mining";default->"";
+        };
+        if(!group.isEmpty()&&!on(group)){msg(who,"这项玩法暂未开启。");return true;}
+        guide(who,page);
         return true;
     }
     @Override public List<String> onTabComplete(CommandSender s,Command c,String alias,String[] a){
         if(a.length==2&&(a[0].equals("go")||a[0].equals("setgate")&&s.hasPermission("tinyworkshop.manage")))
-            return Exploration.GATES.stream().filter(t->t.startsWith(a[1])).toList();
+            return List.of("sea","forest","sky").stream().filter(t->t.startsWith(a[1])).toList();
         if(a.length!=1)return List.of();
-        var values=new ArrayList<>(List.of("recipes","books","farm","helpers","industry","magic","boss","crown","mine","go","back"));
+        var values=new ArrayList<>(List.of("menu","help","compass","next","start","orders","awards","stations","collect","status",
+            "recipes","farm","helpers","industry","magic","boss","crown","mine","go","back"));
         if(s.hasPermission("tinyworkshop.manage"))values.addAll(List.of("reload","kit","setgate"));
         return values.stream().filter(x->x.startsWith(a[0].toLowerCase(Locale.ROOT))).toList();
     }

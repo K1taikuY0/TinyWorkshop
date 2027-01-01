@@ -1,4 +1,6 @@
-package cn.craftwork;
+package cn.craftwork.adventure;
+
+import cn.craftwork.*;
 
 import java.io.*;
 import java.util.*;
@@ -52,7 +54,7 @@ final class Exploration implements Listener {
             p.getInventory().setItemInMainHand(hand);
             if(off.getAmount()==1)p.getInventory().setItemInOffHand(null);
             else{off.setAmount(off.getAmount()-1);p.getInventory().setItemInOffHand(off);}
-            msg(p,"已装上磁铁矿，保留原镐和附魔。潜行右键石头或深板岩探矿。");
+            plugin.achieve(p,"prospect");msg(p,"已装上磁铁矿，保留原镐和附魔。潜行右键石头或深板岩探矿。");
             return true;
         }
         if(!Set.of(Material.STONE,Material.DEEPSLATE,Material.TUFF,Material.DIORITE,Material.GRANITE,Material.ANDESITE).contains(b.getType()))return false;

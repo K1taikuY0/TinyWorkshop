@@ -9,19 +9,19 @@ import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.configuration.file.YamlConfiguration;
 
-record Settings(Set<String> enabled,Set<String> worlds,boolean join,
+public record Settings(Set<String> enabled,Set<String> worlds,boolean join,
     int limit,int wheatSeconds,int ironSeconds,int capacity,int upgrade,int maxLevel,
     int cycle,int stock,int coal,int light,int cooldown,
     double health,double damage,int rest,int timeout,int minY,int maxY,int mineralChance,
     Breeding breeding,Processing processing,Map<String,Crafting.Shape> recipes) {
 
-    boolean recipeEnabled(String id) {
+    public boolean recipeEnabled(String id) {
         return Crafting.PRODUCTS.stream().anyMatch(p -> p.id().equals(id) && on(p.feature()));
     }
-    static final List<String> FEATURES=List.of("farm","helpers","industry","magic","boss","animals","trade","mining","gates");
-    boolean on(String id) {return enabled.contains(id);}
-    boolean in(World world){return worlds.isEmpty()||worlds.contains(world.getName());}
-    static Settings load(File file) throws Exception {
+    public static final List<String> FEATURES=List.of("farm","helpers","industry","magic","boss","animals","trade","mining","gates");
+    public boolean on(String id) {return enabled.contains(id);}
+    public boolean in(World world){return worlds.isEmpty()||worlds.contains(world.getName());}
+    public static Settings load(File file) throws Exception {
         YamlConfiguration y=new YamlConfiguration();
         y.load(file);
         Set<String> enabled=new HashSet<>();
@@ -70,11 +70,11 @@ record Settings(Set<String> enabled,Set<String> worlds,boolean join,
             throw new IllegalArgumentException(key+" 应为材料列表");
         return y.getStringList(key);
     }
-    static boolean isItem(String s) {
+    public static boolean isItem(String s) {
         try { Material m=Material.valueOf(s);return !m.isAir()&&m.isItem(); }
         catch(IllegalArgumentException ex){return false;}
     }
-    static int n(YamlConfiguration y,String path,int low,int high){
+    public static int n(YamlConfiguration y,String path,int low,int high){
         int value=y.getInt(path);
         if(!y.isInt(path)||value<low||value>high)throw new IllegalArgumentException(path+" 应为 "+low+" 至 "+high);
         return value;
