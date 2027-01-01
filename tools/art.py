@@ -15,12 +15,19 @@ def add(key,title,material,group,priority='2',source='物品'):
     model='tinyworkshop:'+group+'/'+key.removeprefix('menu_')
     rows[key]={'id':key,'title':title,'model':model,'material':material,'priority':priority,'source':source}
 items=[
-    ('compass','工坊指南针','COMPASS'),('farmer','小麦小人','BARREL'),('miner','铁矿小人','BARREL'),
+    ('sigil','微光印记','AMETHYST_SHARD'),('compass','工坊指南针','COMPASS'),('farmer','小麦小人','BARREL'),('miner','铁矿小人','BARREL'),
     ('hammer','蒸汽锤','BARREL'),('assembler','装配机','BARREL'),('stall','小摊','BARREL'),
     ('lamp','铜矿灯','LANTERN'),('shaft','机械主轴','IRON_BARS'),('wand','微光杖','BLAZE_ROD'),
     ('magnet','磁铁矿','FLINT'),('crown','瓜王冠','CARVED_PUMPKIN'),('ember','炉心火种','BLAZE_POWDER'),
     ('shell','回声螺','NAUTILUS_SHELL')]
 for item in items:add(*item,'items','1')
+extra=[]
+for key,screen in pages.items():
+    if key.startswith('make_helper_'):
+        extra.append((key.removeprefix('make_'),screen['heading'],'BARREL'))
+assert len(extra)==40
+for item in extra:add(*item,'items','2')
+items.extend(extra)
 add('seed_wheat','改良小麦种子','WHEAT_SEEDS','seeds')
 for kind in ['honey','glow','tide','leaf','buoy','firefly']:
     page=pages['cross_'+kind]['slots']
@@ -36,11 +43,24 @@ fallback={'menu_station_emerald':('小摊状态','EMERALD'),'menu_station_raw_ir
   'menu_summon_forge_boss':('熔炉守卫召唤','COAL'),'menu_summon_tide_boss':('回声潜王召唤','KELP'),
   'menu_prev':('上一页','ARROW'),'menu_next_page':('下一页','ARROW'),'menu_waiting':('玩法暂未开放','CLOCK'),
   'menu_complete':('已完成','NETHER_STAR / COMPASS'),'menu_take_crown':('取下瓜王冠','CARVED_PUMPKIN')}
+for mat in ('coal','raw_iron','raw_copper','raw_gold','iron_ingot','gold_ingot','copper_ingot',
+            'redstone','lapis_lazuli','diamond','emerald','wheat','slime_ball','bone_meal'):
+    block={'bone_meal':'bone_block','wheat':'hay_block','slime_ball':'slime_block','lapis_lazuli':'lapis_block'}.get(
+        mat,mat.removesuffix('_ingot')+'_block')
+    fallback['menu_compact_'+mat]=('普通材料压块',block.upper())
+for key,screen in pages.items():
+    if not key.startswith('family_'):continue
+    for slot,cell in screen['slots'].items():
+        if '  ' in cell['label'] and int(slot)<45:
+            fallback['menu_station_'+cell['icon'].lower()]=(cell['label'].split('  ')[0]+'小人状态',cell['icon'])
+for kind in ['wheat','honey','glow','tide','leaf','buoy','firefly']:
+    fallback['menu_seed_'+kind]=('小人换种','WHEAT_SEEDS')
 labels={'menu_order_0':'粮食委托','menu_order_1':'矿物委托','menu_order_2':'收成委托',
   'menu_confirm':'确认操作','menu_cancel':'取消操作','menu_next':'下一步目标','menu_mark':'引路灯状态',
   'menu_offer':'摊位商品预览','menu_collect_one':'单个小人收货','menu_machine_status':'机器状态',
   'menu_upgrade':'升级小人','menu_parent_wheat':'田里亲本小麦','menu_rewards':'里程碑奖励',
-  'menu_summon_pumpkin':'南瓜大王召唤','menu_refresh':'刷新页面'}
+  'menu_summon_pumpkin':'南瓜大王召唤','menu_focus_magic':'优先发展魔法','menu_focus_industry':'优先发展工业',
+  'menu_select_plan':'更换装配产品','menu_style_shaft':'机械主轴制作','menu_style_sigil':'印记制作','menu_style_stick':'木棍制作','menu_refresh':'刷新页面'}
 dynamic={'menu_order_0','menu_order_1','menu_order_2','menu_next','menu_offer','menu_collect_one','menu_machine_status','menu_mark'}
 for key,cells in sorted(seen.items()):
     title=labels.get(key,cells[0]['label'].split(' · ')[0].split('  ')[0].removeprefix('✓ '))

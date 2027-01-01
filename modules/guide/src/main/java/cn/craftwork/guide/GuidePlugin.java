@@ -18,13 +18,18 @@ public class GuidePlugin extends WorkshopModule implements Listener,Panel {
     private static final NamespacedKey ISSUED=key("compass_v1");
     private final Set<UUID> waiting=new HashSet<>();
     private Menus menus;
+    DialogPages pages;
+    void present(Player p,Screen s){pages.show(p,s);}
     public Paths paths;
     public Orders orders;
     @Override public Set<String> features(){return Set.of("guide");}
     @Override protected void start(){
         paths=new Paths(core);orders=new Orders(core,paths);menus=new Menus(this,core,paths,orders);
-        listen(this);
+        pages=new DialogPages(this);pages.prepare();listen(pages);listen(this);
         for(Player p:Bukkit.getOnlinePlayers())later(p);
+    }
+    @Override protected String diagnostic(){
+        return pages!=null&&pages.ready()?" · 原版文字面板":" · 精简格子面板";
     }
     @Override protected void stop(){closeAll();waiting.clear();}
     @Override protected void settingsChanged(Settings previous){
@@ -37,8 +42,9 @@ public class GuidePlugin extends WorkshopModule implements Listener,Panel {
     private void close(Player p){
         var top=p.getOpenInventory().getTopInventory();
         if(top!=null&&top.getHolder() instanceof Screen s&&s.source==this)p.closeInventory();
+        if(pages!=null)pages.leave(p,false);
     }
-    private boolean available(Player p){
+    boolean available(Player p){
         return isEnabled()&&p.isOnline()&&!p.isDead()&&core.cfg.in(p.getWorld())&&p.getGameMode()!=GameMode.SPECTATOR;
     }
     private static boolean old(ItemStack i){return i!=null&&i.getType()==Material.WRITTEN_BOOK&&id(i).equals("guide");}
@@ -79,6 +85,7 @@ public class GuidePlugin extends WorkshopModule implements Listener,Panel {
         waiting.remove(uuid);
     }
     @Override protected void pulse(long tick){
+        if(tick%120==0)pages.expire();
         if(tick%4!=0||waiting.isEmpty())return;
         for(UUID uuid:List.copyOf(waiting)){
             Player p=Bukkit.getPlayer(uuid);
@@ -88,7 +95,7 @@ public class GuidePlugin extends WorkshopModule implements Listener,Panel {
     @EventHandler public void join(PlayerJoinEvent e){later(e.getPlayer());}
     @EventHandler public void respawn(PlayerRespawnEvent e){later(e.getPlayer());}
     @EventHandler public void world(PlayerChangedWorldEvent e){close(e.getPlayer());later(e.getPlayer());}
-    @EventHandler public void quit(PlayerQuitEvent e){waiting.remove(e.getPlayer().getUniqueId());}
+    @EventHandler public void quit(PlayerQuitEvent e){waiting.remove(e.getPlayer().getUniqueId());pages.leave(e.getPlayer(),true);}
     @EventHandler(ignoreCancelled=true) public void mode(PlayerGameModeChangeEvent e){
         if(e.getNewGameMode()!=GameMode.SPECTATOR)later(e.getPlayer());else close(e.getPlayer());
     }
@@ -146,23 +153,38 @@ public class GuidePlugin extends WorkshopModule implements Listener,Panel {
     @Override public void show(Player p,String title,List<Panel.Button> buttons){
         if(!available(p))return;
         var screen=menus.page(p,title,()->menus.home(p));
-        for(var b:buttons)screen.nav(b.slot(),b.icon(),b.model(),b.title(),b.click(),b.notes().toArray(String[]::new));
+        if(buttons.stream().anyMatch(b->b.model().equals("missing")||b.model().equals("ward")&&b.slot()==22))screen.grid();
+        if(buttons.stream().anyMatch(b->b.model().equals("buy")||b.model().startsWith("meal_")||b.model().startsWith("plan_")||b.model().equals("install")))screen.columns(1);
+        for(var b:buttons){
+            String label=b.title();
+            if(b.model().equals("upgrade")&&!b.notes().isEmpty())label+=" · "+b.notes().getFirst().replace("消耗 ","");
+            if(b.model().startsWith("meal_")&&!b.notes().isEmpty()&&b.click()!=null)label+=" · 需要 "+b.notes().get(1).split(" · ")[0];
+            screen.nav(b.slot(),b.icon(),b.model(),label,b.click(),b.notes().toArray(String[]::new));
+        }
         screen.open(p);
     }
     @Override protected void achieved(Player p,String event){
         var step=paths.byId(event);if(step==null)return;
+        var data=p.getPersistentDataContainer();
+        if(event.equals(data.get(key("tracked_goal"),PersistentDataType.STRING)))data.remove(key("tracked_goal"));
         int n=paths.completed(p);
         msg(p,"✓ "+step.title()+"  "+n+"/"+paths.steps().size()+
             (Orders.PRIZES.stream().anyMatch(a->a.need()==n&&!a.taken(p))?"  ·  面板里有奖励可领":"  ·  右键指南针看下一步"));
     }
     @Override protected boolean command(CommandSender sender,String act,String[] args){
         if(!(sender instanceof Player p)||!Set.of("","menu","next","start","compass","books","stations","collect",
-            "orders","recipes","crops","gates","ward","bosses","farm","industry","helpers","magic","boss","mine","awards").contains(act))return false;
+            "orders","recipes","crops","gates","ward","bosses","farm","industry","layout","tasks","minions","pack","gear","sigil","helpers","magic","boss","mine","awards").contains(act))return false;
         if(!available(p)){msg(p,"请在已开启工坊的世界以非旁观模式使用。");return true;}
         switch(act){
             case "books","compass"->issue(p,true);
             case "start"->menus.starter(p);
             case "next"->menus.step(p,paths.next(p));
+            case "layout"->{msg(p,pages.toggle(p)?"本次登录使用精简格子面板":"本次登录优先使用文字面板");menus.home(p);}
+            case "tasks"->menus.tasks(p);
+            case "minions"->{if(core.on("helpers"))menus.desk.catalog(p);else menus.home(p);}
+            case "pack"->menus.pack(p);
+            case "gear"->menus.equipment(p, false);
+            case "sigil"->{if(core.on("magic"))menus.sigil(p);else menus.home(p);}
             case "stations"->menus.stations(p,0);
             case "collect"->menus.collect(p,0);
             case "orders"->menus.orders(p);

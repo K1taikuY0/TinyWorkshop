@@ -9,15 +9,27 @@ import org.bukkit.inventory.ItemStack;
 public final class Backpack {
     private Backpack(){}
     public enum Result { OK, NEED, SPACE }
+    public record Cost(Predicate<ItemStack> accepts,int count) {
+        public Cost {if(count<0)throw new IllegalArgumentException("negative quantity");}
+        public int have(Player p){
+            int n=0;
+            for(ItemStack i:p.getInventory().getStorageContents())if(i!=null&&accepts.test(i))n+=i.getAmount();
+            return n;
+        }
+    }
+    public static Cost vanilla(org.bukkit.Material type,int n){return new Cost(i->Items.plain(i,type),n);}
+    public static Cost tagged(String key,int n){return new Cost(i->Items.id(i).equals(key),n);}
     public static Result trade(Player p,Predicate<ItemStack> accepts,int quantity,List<ItemStack> gifts){
-        if(quantity<0)throw new IllegalArgumentException("negative quantity");
+        return trade(p,List.of(new Cost(accepts,quantity)),gifts);
+    }
+    public static Result trade(Player p,List<Cost> costs,List<ItemStack> gifts){
         var bag=p.getInventory();
         var slots=bag.getStorageContents().clone();
         for(int i=0;i<slots.length;i++)if(slots[i]!=null)slots[i]=slots[i].clone();
-        if(quantity>0){
-            int left=quantity;
+        for(var cost:costs){
+            int left=cost.count();
             for(int i=0;i<slots.length&&left>0;i++){
-                var item=slots[i];if(!accepts.test(item))continue;
+                var item=slots[i];if(item==null||item.getType().isAir()||!cost.accepts().test(item))continue;
                 int take=Math.min(left,item.getAmount());left-=take;
                 if(take==item.getAmount())slots[i]=null;else item.setAmount(item.getAmount()-take);
             }

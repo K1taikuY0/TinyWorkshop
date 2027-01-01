@@ -66,18 +66,19 @@ final class StationPanels {
             b.getX()+"  "+b.getY()+"  "+b.getZ(),"请保持在工位六格以内"));
         if(Stations.helper(a.kind)){
             long now=System.currentTimeMillis();
-            boolean active=core.on("helpers")&&(core.on("farm")||Set.of("wheat","iron").contains(a.product));
+            boolean active=core.on("helpers")&&(core.on("farm")||!a.custom());
             if(active)a.settle(now,core.cfg);
             int n=a.store.count();
             long wait=Math.max(1,(a.period(core.cfg)-Math.max(0,now-a.store.tick())+999)/1000);
             buttons.add(button(20,produce(a.product,1).getType(),"collect_one","收货 · "+Stations.label(a.product),
                 checked(a,p,b,()->{
                     long t=System.currentTimeMillis();
+                    if(!core.on("helpers")){msg(p,"小人暂停中，可收回。");return;}
                     if(active)a.settle(t,core.cfg);
                     sites.collectOne(p,a,t);show(p,b);
-                }),"库存 "+n+"/"+core.cfg.capacity()+" · Lv."+a.level,
-                !active?"生产暂停":n>=core.cfg.capacity()?"仓库已满":"下一份约 "+wait+" 秒","› 只取背包能放下的数量"));
-            var m=a.kind.equals("miner")?Material.RAW_IRON:Material.WHEAT;
+                }),"库存 "+n+"/"+a.capacity(core.cfg)+" · Lv."+a.level,
+                !active?"生产暂停":n>=a.capacity(core.cfg)?"仓库已满":"下一份约 "+wait+" 秒","› 只取背包能放下的数量"));
+            var m=a.payment();
             int price=core.cfg.upgrade();
             if(active&&a.level<core.cfg.maxLevel()){
                 int before=a.level;
@@ -89,12 +90,23 @@ final class StationPanels {
                     sites.removeModel(a);sites.changed();core.achieve(p,"upgrade");show(p,b);
                 }),"消耗 "+name(m.name())+" × "+price,
                     "间隔 "+(a.period(core.cfg)/1000)+" 秒 → "+
-                       Production.period(a.kind.equals("miner")?core.cfg.ironSeconds():core.cfg.wheatSeconds(),before+1)/1000+" 秒",
+                       Helpers.job(a.kind).period(core.cfg,before+1,a.style)/1000+" 秒",
                     "› 点击升级，重新计时"));
             }
             buttons.add(button(24,Material.BARREL,"take","收回小人",checked(a,p,b,()->{
                 p.closeInventory();if(active)a.settle(System.currentTimeMillis(),core.cfg);sites.take(b,a,p);
             }),"保留等级与库存，暂停生产","› 留一格空间再收回"));
+            if(active&&a.style==Helpers.Style.BASIC){
+                for(var style:List.of(Helpers.Style.GEAR,Helpers.Style.RUNE)){
+                    if(!style.open(core))continue;
+                    var job=Helpers.job(a.kind);
+                    int index=style==Helpers.Style.GEAR?38:42;
+                    buttons.add(button(index,make(style.part).getType(),"bind_"+style.part,"安装"+style.cost(),
+                      checked(a,p,b,()->confirm(a,p,b,style)),"消耗 1 个 · 二选一，永久保留",
+                      "间隔 "+Helpers.duration(job.period(core.cfg,a.level,style))+" · 容量 "+style.capacity(core.cfg),
+                      "保留等级、库存和当前生产进度"));
+                }
+            }
             if(core.on("helpers")&&a.kind.equals("farmer")){
                 int i=0;
                 for(String kind:Breeding.CROPS){
@@ -117,14 +129,18 @@ final class StationPanels {
             boolean stall=a.kind.equals("stall");
             String status=stall?"左上格商品 · 每件收一颗绿宝石":sites.machines.status(a,b,core.cfg);
             buttons.add(button(20,stall?Material.EMERALD:Material.REDSTONE,"machine_status","当前状态",refresh,
-                status,stall?"留出空格收款":a.kind.equals("hammer")?"蒸汽余量 "+a.charge+" 次":"常备 "+a.limit+" 盏 · 0 为连续生产"));
+                status,stall?"留出空格收款":a.kind.equals("hammer")?"蒸汽余量 "+a.charge+" 次":a.plan.detail(core.cfg)+(a.limit>0?" · 常备 "+a.limit+" 盏":" · 连续生产")));
             buttons.add(button(22,Material.BARREL,"storage","打开木桶",checked(a,p,b,
                 ()->p.openInventory(((Barrel)b.getState()).getInventory())),"› 装入材料或取出成品"));
             if(a.kind.equals("assembler")&&core.on("industry")){
+                buttons.add(button(31,a.plan.icon,"select_plan","更换产品 · "+a.plan.label(),
+                    checked(a,p,b,()->plans(a,p,b)),a.plan.detail(core.cfg),"› 可选择铜矿灯、纸、烟花火箭、箭或火把"));
+            }
+            if(a.kind.equals("assembler")&&core.on("industry")&&a.plan==Assembly.LAMP){
                 int prior=a.limit;
                 buttons.add(button(24,Material.LANTERN,"stock",prior>0?"取消常备":"常备 "+core.cfg.stock()+" 盏",
                     checked(a,p,b,()->{
-                        if(a.limit==prior&&core.on("industry")){
+                        if(a.plan==Assembly.LAMP&&a.limit==prior&&core.on("industry")){
                             if(prior==0&&Arrays.stream(p.getInventory().getStorageContents()).noneMatch(item->id(item).equals("lamp"))){
                                 msg(p,"背包中要有铜矿灯样品，不会消耗。");return;}
                             a.limit=prior>0?0:core.cfg.stock();sites.changed();
@@ -133,6 +149,48 @@ final class StationPanels {
                     }),"启用时带一盏铜矿灯，并在机器旁贴红石块"));
             }
         }
-        panel.show(p,name(a.kind),buttons);return true;
+        panel.show(p,a.title(),buttons);return true;
+    }
+    private void plans(Node a,Player p,Block b){
+        var panel=core.panel().orElse(null);
+        if(panel==null||!core.on("industry"))return;
+        List<Panel.Button> buttons=new ArrayList<>();
+        var previous=a.plan;
+        buttons.add(button(4,Material.PISTON,"products","正在装配 · "+a.plan.label(),null,
+            "切换会取消补灯，原料与成品留在桶里"));
+        int i=0;
+        for(var plan:Assembly.values()){
+            buttons.add(button(19+i++,plan.icon,"plan_"+plan.key(),(previous==plan?"✓ ":"")+plan.detail(core.cfg),
+                checked(a,p,b,()->{
+                    if(core.on("industry")&&a.plan==previous&&previous!=plan){
+                        a.plan=plan;a.limit=0;sites.changed();
+                        msg(p,"装配机已切换 · "+plan.detail(core.cfg));
+                    }
+                    show(p,b);
+                }),"每轮消耗一次蒸汽"));
+        }
+        buttons.add(button(31,Material.ARROW,"cancel","返回装配机",checked(a,p,b,()->show(p,b))));
+        panel.show(p,"选择装配产品",buttons);
+    }
+    private void confirm(Node a,Player p,Block b,Helpers.Style style){
+        var panel=core.panel().orElse(null);
+        if(panel==null||a.style!=Helpers.Style.BASIC||!style.open(core))return;
+        var job=Helpers.job(a.kind);
+        panel.show(p,"强化 · "+a.title(),List.of(
+            button(20,make(style.part).getType(),"bind_preview",style.title+"强化",null,
+                "间隔 "+Helpers.duration(a.period(core.cfg))+" → "+Helpers.duration(job.period(core.cfg,a.level,style)),
+                "容量 "+a.capacity(core.cfg)+" → "+style.capacity(core.cfg),"永久选择，收回仍保留。"),
+            button(22,make(style.part).getType(),"install","确认安装 · 消耗"+style.cost()+" × 1",checked(a,p,b,()->{
+                if(a.style!=Helpers.Style.BASIC||!style.open(core)||!core.on("helpers"))return;
+                if(p.getGameMode()!=GameMode.SURVIVAL){msg(p,"请在生存模式强化小人。");return;}
+                if(Backpack.trade(p,style::accepts,1,List.of())!=Backpack.Result.OK){msg(p,"背包中需要一个"+style.cost());return;}
+                long t=System.currentTimeMillis();
+                a.settle(t,core.cfg);
+                long period=a.period(core.cfg);a.style=style;
+                a.store=a.store.retime(t,period,a.period(core.cfg));
+                sites.removeModel(a);sites.changed();core.achieve(p,"enhance");msg(p,"已选择"+style.title+"强化，收回小人仍保留。");show(p,b);
+
+            }),"保留库存、等级和当前进度"),
+            button(24,Material.ARROW,"cancel","取消",checked(a,p,b,()->show(p,b)))));
     }
 }

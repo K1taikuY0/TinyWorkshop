@@ -27,18 +27,22 @@ final class StationStore {
             String prefix = id + ".";
             try {
                 String kind = data.getString(prefix+"kind", "");
-                if (!Crafting.isStation(kind)) throw new IllegalArgumentException("工位类型未知");
+                if (!Helpers.station(kind)) throw new IllegalArgumentException("工位类型未知");
                 UUID owner = UUID.fromString(data.getString(prefix+"owner", ""));
                 var node = new Stations.Node(kind, owner, now);
                 node.token = id;
                 node.position = data.getString(prefix+"position", "");
                 node.product = data.getString(prefix+"product", node.product);
                 node.level = data.getInt(prefix+"level", 1);
+                node.style = Helpers.Style.parse(data.getString(prefix+"style","basic"));
+                node.plan = Assembly.valueOf(data.getString(prefix+"plan","lamp").toUpperCase(Locale.ROOT));
                 node.limit = data.getInt(prefix+"limit", 0);
                 node.charge = data.getInt(prefix+"charge", 0);
                 node.store = new Production.Stock(data.getInt(prefix+"stock", 0), data.getLong(prefix+"tick", now));
-                if (node.level < 1 || node.limit < 0 || node.charge < 0 || node.store.count() > 512 ||
-                        !(node.product.equals("iron") || Breeding.CROPS.contains(node.product)))
+                if (node.level < 1 || node.limit < 0 || node.charge < 0 || node.store.count() > 1024 ||
+                        node.plan!=Assembly.LAMP&&(!kind.equals("assembler")||node.limit!=0) ||
+                        node.style!=Helpers.Style.BASIC&&!Helpers.helper(kind) ||
+                        !Helpers.valid(kind,node.product))
                     throw new IllegalArgumentException("工位数据超出范围");
                 if (!node.position.isEmpty()) {
                     String[] location = node.position.split(":", -1);
@@ -68,6 +72,8 @@ final class StationStore {
             data.set(prefix+"tick", node.store.tick());
             data.set(prefix+"charge", node.charge);
             data.set(prefix+"limit", node.limit);
+            if(node.plan!=Assembly.LAMP)data.set(prefix+"plan",node.plan.key());
+            if(node.style!=Helpers.Style.BASIC)data.set(prefix+"style",node.style.name().toLowerCase(Locale.ROOT));
         }
         Path tmp = Files.createTempFile(file.toAbsolutePath().getParent(), "stations-", ".tmp");
         try {

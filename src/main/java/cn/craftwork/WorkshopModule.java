@@ -13,6 +13,7 @@ public abstract class WorkshopModule extends JavaPlugin {
     protected Workshop core;
     public abstract Set<String> features();
     protected abstract void start() throws Exception;
+    protected String diagnostic(){return "";}
     protected void stop() {}
     protected void pulse(long halfSeconds) {}
     protected void settingsChanged(Settings previous) {}

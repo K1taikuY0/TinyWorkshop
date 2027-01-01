@@ -16,6 +16,7 @@ public record Settings(Set<String> enabled,Set<String> worlds,boolean join,
     Breeding breeding,Processing processing,Map<String,Crafting.Shape> recipes) {
 
     public boolean recipeEnabled(String id) {
+        if(Helpers.helper(id))return on("helpers");
         return Crafting.PRODUCTS.stream().anyMatch(p -> p.id().equals(id) && on(p.feature()));
     }
     public static final List<String> FEATURES=List.of("farm","helpers","industry","magic","boss","animals","trade","mining","gates");

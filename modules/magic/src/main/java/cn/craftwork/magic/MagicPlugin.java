@@ -12,22 +12,28 @@ import org.bukkit.inventory.ItemStack;
 
 public class MagicPlugin extends WorkshopModule implements Listener {
     public Magic magic;
+    Spellcraft spells;
     public Set<String> features(){return Set.of("magic");}
     protected void start(){
-        magic=new Magic(core);listen(magic);listen(this);
+        spells=new Spellcraft(core);magic=new Magic(core);listen(magic);listen(this);
         for(var world:Bukkit.getWorlds())for(var c:world.getLoadedChunks())magic.restore(c);
     }
-    protected void pulse(long tick){magic.tick();}
+    protected void pulse(long tick){magic.tick();if(tick%4==0)spells.pulse();}
     @Override protected boolean inspect(Player p,Block b){
         if(!core.on("magic"))return false;
         var panel=core.panel().orElse(null);if(panel==null)return false;
         if(Magic.lantern(b)){
             boolean lit=b.getChunk().getPersistentDataContainer().has(Items.at("beacon",b));
-            panel.show(p,"引路灯",List.of(
+            var options=new ArrayList<>(List.of(
                 new Panel.Button(20,b.getType(),"mark",lit?"已标记":"还未标记",
                     List.of("用微光杖右键标记，潜行右键解除","标记三盏相邻不超过八格的灯","在第一盏五格内敲钟，可传递微光"),null),
                 new Panel.Button(24,org.bukkit.Material.CAMPFIRE,"ward","搭建守夜灯阵",List.of("› 查看俯视图"),
-                    ()->core.dispatch(p,"ward"))));return true;
+                    ()->core.dispatch(p,"ward"))));
+            if(lit)options.add(new Panel.Button(31,org.bukkit.Material.AMETHYST_SHARD,"inscribe","制作 1 枚微光印记",
+                List.of("消耗紫水晶碎片、发光浆果各一份","只需要这盏标记过的灯笼"),()->{
+                    if(spells.inscribe(p,b))p.closeInventory();
+                }));
+            panel.show(p,"引路灯",options);return true;
         }
         if(b.getType()!=org.bukkit.Material.CAMPFIRE&&b.getType()!=org.bukkit.Material.SOUL_CAMPFIRE)return false;
         var actions=new ArrayList<Panel.Button>();
@@ -45,6 +51,11 @@ public class MagicPlugin extends WorkshopModule implements Listener {
             List.of("用杖标记四盏灯笼，点燃营火","拿微光杖右键营火激活","› 点击查看完整摆法"),()->core.dispatch(p,"ward")));
         panel.show(p,"灯阵 · 北朝上",actions);return true;
     }
-    protected boolean use(Player p,Block b,ItemStack item){return magic.click(p,b,item);}
+    protected boolean use(Player p,Block b,ItemStack item){
+        if(b!=null&&p.isSneaking()&&Items.plain(item,org.bukkit.Material.AMETHYST_SHARD)&&core.on("magic")&&spells.marked(b)){
+            spells.inscribe(p,b);return true;
+        }
+        return magic.click(p,b,item);
+    }
     @EventHandler public void quit(PlayerQuitEvent e){magic.cooldowns.remove(e.getPlayer().getUniqueId());}
 }

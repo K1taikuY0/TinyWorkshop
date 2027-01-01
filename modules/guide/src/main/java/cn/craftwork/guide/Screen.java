@@ -18,7 +18,14 @@ public final class Screen implements InventoryHolder {
     final GuidePlugin source;
     private final Inventory contents;
     private final Map<Integer,Runnable> actions=new HashMap<>();
-    boolean busy;
+    record Tile(int slot,Material icon,String model,String title,NamedTextColor color,List<String> notes,boolean clickable){}
+    final SortedMap<Integer,Tile> tiles=new TreeMap<>();
+    final List<String> intro=new ArrayList<>();
+    int columns=2;
+    boolean diagram,busy;
+    Screen head(String... lines){intro.addAll(List.of(lines));return this;}
+    Screen columns(int n){columns=n;return this;}
+    Screen grid(){diagram=true;return this;}
 
     Screen(GuidePlugin source,Player p,String title){
         this.source=source;this.title=title;
@@ -32,6 +39,7 @@ public final class Screen implements InventoryHolder {
     @Override public Inventory getInventory(){return contents;}
     Runnable action(int index){return actions.get(index);}
     void button(int slot,Material icon,String model,String title,NamedTextColor color,Runnable click,String... notes){
+        tiles.put(slot,new Tile(slot,icon,"menu_"+model,title,color,Arrays.stream(notes).filter(Objects::nonNull).toList(),click!=null));
         ItemStack stack=ItemStack.of(icon);
         var meta=stack.getItemMeta();
         models.put(slot,"menu_"+model);
@@ -52,6 +60,6 @@ public final class Screen implements InventoryHolder {
         button(slot,icon,model,label,AQUA,run,notes);
     }
     void open(Player p){
-        if(p.isOnline()&&owner.equals(p.getUniqueId())&&!p.isDead())p.openInventory(contents);
+        if(p.isOnline()&&owner.equals(p.getUniqueId())&&!p.isDead())source.present(p,this);
     }
 }

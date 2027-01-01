@@ -259,7 +259,7 @@ public final class IndustryCases {
             Files.writeString(config,original.replace("hammer: [IRON_INGOT]","hammer: [GOLD_INGOT, GOLD_INGOT]")
                 .replace("assembler: [COPPER_INGOT, TORCH]","assembler: [REDSTONE, REDSTONE]"));
             reload();
-            reader.performCommand("wf industry");var text=displayed(reader);
+            reader.performCommand("wf industry");click(reader,19);var text=displayed(reader);
             assertTrue(text.contains("金锭×2"),text);assertTrue(text.contains("红石粉×2"),text);
             var hammer=site();var shaft=site();var mill=site();
             assertFalse(place(p,hammer,Material.BARREL,make("hammer")).isCancelled());
@@ -341,5 +341,136 @@ public final class IndustryCases {
         use(buyer,b,air(),false);click(buyer,24);
         assertEquals(1,buyer.getInventory().getItem(12).getAmount());assertEquals(6,stock.getItem(0).getAmount());
         assertTrue(buyer.getInventory().contains(Material.COAL));assertTrue(stock.contains(Material.EMERALD));
+    }
+    public static void shafts(PlayerMock who,Block hammer){
+        assertFalse(place(who,hammer,Material.BARREL,make("hammer")).isCancelled());
+        var node=industry.stations.find(hammer);var in=inv(hammer);
+        in.addItem(ItemStack.of(Material.COAL),ItemStack.of(Material.IRON_INGOT,2));
+        for(int i=0;i<2;i++)industry.stations.runMachine(node,hammer);
+        assertEquals(6,node.charge);assertTrue(w.done(who,"forge"));
+        var result=in.getItem(in.first(Material.IRON_BARS)).clone();assertEquals("shaft",id(result));
+        assertEquals(2,result.getAmount());in.clear();who.getInventory().addItem(result);
+    }
+    public static void helperProfiles(Path dir)throws Exception{
+        var store=new StationStore(dir.resolve("catalog.yml"));
+        List<Stations.Node> all=new ArrayList<>();int i=0;long now=1000000;
+        for(var job:Helpers.all())for(var style:Helpers.Style.values()){
+            if(job.advanced()&&style==Helpers.Style.BASIC)continue;
+            var a=new Stations.Node(job.id(),p.getUniqueId(),now);a.style=style;
+            a.position=world.getUID()+":"+(++i)+":80:833";a.level=2;
+            assertEquals(job.product(),a.product);assertFalse(a.custom());
+            assertEquals(job.output(),a.payment());a.settle(now+a.period(w.cfg)*3,w.cfg);
+            assertEquals(3,a.store.count());assertEquals(style.capacity(w.cfg),a.capacity(w.cfg));
+            assertEquals(job.output(),produce(a.product,1).getType());all.add(a);
+        }
+        store.save(all);var read=store.load(now);assertEquals(115,read.size());
+        for(i=0;i<all.size();i++){
+            var orig=all.get(i);var copy=read.get(i);
+            assertEquals(orig.style,copy.style);assertEquals(orig.product,copy.product);assertEquals(orig.owner,copy.owner);
+            assertEquals(orig.token,copy.token);assertEquals(orig.level,copy.level);assertEquals(orig.store,copy.store);
+            assertEquals(copy.style,Helpers.style(copy.portable()));
+            copy.settle(now+1_000_000_000L,w.cfg);
+            assertEquals(copy.capacity(w.cfg),copy.store.count());
+        }
+    }
+    public static void install(){
+        var who=server.addPlayer("UpgradeOne");ticks(2);var b=world.getBlockAt(661,70,631);
+        b.getChunk().load();who.teleport(b.getLocation().clone().add(1,0,0));
+        assertFalse(place(who,b,Material.BARREL,make("farmer")).isCancelled());
+        var node=industry.stations.find(b);node.level=2;
+        long before=node.period(w.cfg);node.store=new Production.Stock(3,System.currentTimeMillis()-before/2);
+        use(who,b,GuidePlugin.compass(),false);who.getInventory().addItem(make("shaft"),make("sigil"));
+        click(who,38);assertEquals(Helpers.Style.BASIC,node.style);
+        click(who,24);assertEquals(1,Backpack.tagged("shaft",1).have(who));
+        click(who,38);click(who,22);assertEquals(Helpers.Style.GEAR,node.style);assertEquals(2,node.level);
+        assertEquals(3,node.store.count());assertEquals(before*3/4,node.period(w.cfg));
+        assertTrue(Math.abs(System.currentTimeMillis()-node.store.tick()-node.period(w.cfg)/2)<3000);
+        assertNull(top(who).getItem(42));assertEquals(1,Backpack.tagged("sigil",1).have(who));
+        click(who,24);var item=find(who,"farmer");assertEquals(Helpers.Style.GEAR,Helpers.style(item));
+        assertFalse(place(who,b,Material.BARREL,item).isCancelled());
+        assertSame(node,industry.stations.find(b));assertEquals(3,node.store.count());
+        assertTrue(w.done(who,"enhance"));assertEquals(0,Backpack.tagged("shaft",1).have(who));
+    }
+    private static Block line(PlayerMock who,int x){
+        var b=world.getBlockAt(x,70,645);b.getChunk().load();
+        var hammer=b.getRelative(-2,0,0);hammer.getChunk().load();who.teleport(b.getLocation().clone().add(1,0,0));
+        assertFalse(place(who,hammer,Material.BARREL,make("hammer")).isCancelled());
+        assertFalse(place(who,b.getRelative(-1,0,0),Material.IRON_BARS,make("shaft")).isCancelled());
+        assertFalse(place(who,b,Material.BARREL,make("assembler")).isCancelled());
+        inv(hammer).addItem(ItemStack.of(Material.COAL));return b;
+    }
+    public static void supplies(){
+        var who=server.addPlayer("Supplies");ticks(2);var b=line(who,675);
+        var node=industry.stations.find(b);var source=industry.stations.find(b.getRelative(-2,0,0));
+        int cycles=0;
+        for(var plan:Assembly.values()){
+            if(plan==Assembly.LAMP)continue;
+            node.plan=plan;var bin=inv(b);bin.clear();
+            plan.recipe(w.cfg).ingredients().forEach((m,n)->bin.addItem(ItemStack.of(Material.valueOf(m),n)));
+            assertTrue(industry.stations.machines.status(node,b,w.cfg).contains("就绪"));
+            industry.stations.runMachine(node,b);cycles++;
+            assertEquals(8-cycles,source.charge);assertTrue(bin.containsAtLeast(plan.product(),plan.count));
+            assertFalse(bin.containsAtLeast(plan.product(),plan.count+1));
+            if(plan==Assembly.ROCKET)assertEquals(1,((org.bukkit.inventory.meta.FireworkMeta)plan.product().getItemMeta()).getPower());
+            industry.stations.runMachine(node,b);assertEquals(8-cycles,source.charge);
+        }
+        assertTrue(w.done(who,"supplies"));assertFalse(w.done(who,"assemble"));assertFalse(w.done(who,"restock"));
+    }
+    public static void atomic(){
+        var who=server.addPlayer("SmallSpace");ticks(2);var b=line(who,684);var hammer=b.getRelative(-2,0,0);
+        var node=industry.stations.find(b);node.plan=Assembly.PAPER;
+        var bin=inv(b);
+        for(int i=0;i<bin.getSize();i++)bin.setItem(i,ItemStack.of(Material.DIRT,64));
+        bin.setItem(0,ItemStack.of(Material.SUGAR_CANE,8));bin.setItem(1,ItemStack.of(Material.PAPER,63));
+        industry.stations.runMachine(node,b);
+        assertTrue(inv(hammer).contains(Material.COAL));assertEquals(8,bin.getItem(0).getAmount());
+        assertEquals(63,bin.getItem(1).getAmount());bin.setItem(2,null);
+        bin.setItem(0,ItemStack.of(Material.SUGAR_CANE,2));industry.stations.runMachine(node,b);
+        assertTrue(inv(hammer).contains(Material.COAL));assertEquals(2,bin.getItem(0).getAmount());
+    }
+    public static void plans(Path dir)throws Exception{
+        var who=server.addPlayer("NewPlan");ticks(2);var b=line(who,694);var node=industry.stations.find(b);
+        var bin=inv(b);bin.setItem(5,make("lamp"));node.limit=8;
+        use(who,b,GuidePlugin.compass(),false);click(who,31);click(who,20);
+        assertEquals(Assembly.PAPER,node.plan);assertEquals(0,node.limit);assertEquals("lamp",id(bin.getItem(5)));
+        use(who,b,make("lamp"),false);assertEquals(0,node.limit);
+        var db=new StationStore(dir.resolve("assembly.yml"));db.save(List.of(node));
+        var read=db.load(0).getFirst();assertEquals(Assembly.PAPER,read.plan);assertEquals(node.token,read.token);
+        use(who,b,GuidePlugin.compass(),false);click(who,31);click(who,19);assertEquals(Assembly.LAMP,node.plan);
+        use(who,b,make("lamp"),false);assertEquals(w.cfg.stock(),node.limit);
+    }
+    public static void tools(){
+        var b=world.getBlockAt(712,72,645);b.getChunk().load();b.setType(Material.IRON_ORE);
+        for(int i=1;i<=12;i++)b.getRelative(0,i,0).setType(Material.IRON_ORE);
+        b.getRelative(1,0,0).setType(Material.GOLD_ORE);
+        var vein=PoweredTools.plan(b,Material.IRON_ORE,Equipment.Mod.DRILL);
+        assertEquals(8,vein.size());assertTrue(vein.stream().allMatch(v->v.getType()==Material.IRON_ORE&&!v.equals(b)));
+        assertTrue(PoweredTools.plan(b,Material.STONE,Equipment.Mod.DRILL).isEmpty());
+        for(int i=0;i<6;i++)b.getRelative(0,i,0).setType(Material.OAK_LOG);
+        assertTrue(PoweredTools.plan(b,Material.OAK_LOG,Equipment.Mod.AXE).isEmpty());
+        var leaf=b.getRelative(1,6,0);leaf.setType(Material.OAK_LEAVES);
+        var data=(org.bukkit.block.data.type.Leaves)leaf.getBlockData();
+        data.setPersistent(true);leaf.setBlockData(data,false);
+        assertTrue(PoweredTools.plan(b,Material.OAK_LOG,Equipment.Mod.AXE).isEmpty());
+        data.setPersistent(false);leaf.setBlockData(data,false);
+        assertEquals(5,PoweredTools.plan(b,Material.OAK_LOG,Equipment.Mod.AXE).size());
+        var tool=ItemStack.of(Material.IRON_PICKAXE);
+        assertTrue(PoweredTools.hasDurability(tool));
+        tool.editMeta(m->((org.bukkit.inventory.meta.Damageable)m).setDamage(tool.getType().getMaxDurability()-2));
+        assertFalse(PoweredTools.hasDurability(tool));
+    }
+    public static void allProducts(){
+        var who=server.addPlayer("Variety");ticks(2);var b=world.getBlockAt(727,70,645);b.getChunk().load();
+        who.teleport(b.getLocation().clone().add(1,0,0));
+        for(var job:Helpers.all()){
+            who.getInventory().clear();
+            var item=Helpers.item(job,Helpers.Style.RUNE);
+            assertFalse(place(who,b,Material.BARREL,item).isCancelled(),job.id());
+            var a=industry.stations.find(b);assertNotNull(a);assertEquals(128,a.capacity(w.cfg));
+            a.store=new Production.Stock(0,System.currentTimeMillis()-a.period(w.cfg)*150);
+            assertEquals(128,industry.stations.collect(who),job.id());
+            assertEquals(128,Backpack.vanilla(job.output(),1).have(who));assertEquals(0,a.store.count());
+            assertEquals(0,industry.stations.collect(who));use(who,b,air(),true);assertEquals(Material.AIR,b.getType());
+        }
     }
 }

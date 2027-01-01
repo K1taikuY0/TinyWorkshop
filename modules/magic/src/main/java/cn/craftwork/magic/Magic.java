@@ -27,9 +27,19 @@ final class Magic implements Listener {
     static void buff(Player p,PotionEffectType type,int seconds){
         p.addPotionEffect(new PotionEffect(type,seconds*20,0,true,false,true));
     }
+    boolean portable(Player p){
+        return plugin.on("magic")&&plugin.cfg.in(p.getWorld())&&plugin.done(p,"ward")&&p.isOnline()&&!p.isDead()&&
+            p.getGameMode()==GameMode.SURVIVAL&&p.isSneaking()&&id(p.getInventory().getItemInMainHand()).equals("wand");
+    }
     boolean click(Player p,Block block,ItemStack hand) {
         String id=id(hand);
         if(id.equals("wand")&&plugin.cfg.on("magic")){
+            if(block==null&&portable(p)){
+                MenuType.CRAFTING.builder().location(p.getLocation()).checkReachable(false)
+                    .title(text("微光 · 随身工作台",net.kyori.adventure.text.format.NamedTextColor.DARK_AQUA))
+                    .build(p).open();
+                return true;
+            }
             if(block!=null&&(block.getType()==Material.CAMPFIRE||block.getType()==Material.SOUL_CAMPFIRE)){
                 ward(p,block);
             }else if(lantern(block)){
@@ -82,6 +92,7 @@ final class Magic implements Listener {
         }
         for(var b:corners)flash(b,20);
         flash(fire,30);
+        if(!plugin.done(p,"ward"))msg(p,"已解锁随身工作台。生存模式拿微光杖，潜行右键空气打开。");
         plugin.achieve(p,"ward");tip(p,"灯阵生效 · 照亮 "+n+" 人 · 30 秒后可再用");
     }
     static boolean awake(Block b){return b.getWorld().isChunkLoaded(b.getX()>>4,b.getZ()>>4);}

@@ -26,7 +26,8 @@ final class MachineRunner {
     private String evaluate(Stations.Node machine, Block block, Settings settings, boolean run) {
         if (!(block.getState() instanceof Barrel barrel)) return "找不到工位";
         if (!settings.on("industry")) return "工业已暂停";
-        var recipe = settings.processing().forMachine(machine.kind);
+        boolean assembler=machine.kind.equals("assembler");
+        var recipe=assembler?machine.plan.recipe(settings):settings.processing().hammer();
         Inventory inventory = barrel.getInventory();
         var slots = new ArrayList<Processing.Slot>();
         int stock = 0;
@@ -50,18 +51,18 @@ final class MachineRunner {
             }
             return "缺原料";
         }
-        var result=make(recipe.output());
-        if (room(inventory,result)==0) return "出货格已满";
+        var result=assembler?machine.plan.product():make(recipe.output());
+        if (room(inventory,result)<result.getAmount()) return "出货格已满";
         String wait=recipe.usesShaft()
             ? linkedPower(machine,block,settings.coal(),run)
             : charge(machine,inventory,settings.coal(),run);
         if (wait!=null) return wait;
         if (!run) return "就绪 · 每 "+settings.cycle()+" 秒一轮";
         cost.get().forEach((index,count)->consume(inventory,index,count));
-        inventory.addItem(result);
+        put(inventory,result,result.getAmount());
         var p=org.bukkit.Bukkit.getPlayer(machine.owner);
         if (p!=null && p.getWorld().equals(block.getWorld())){
-            stations.plugin.achieve(p,recipe.usesShaft()?"assemble":"forge");
+            stations.plugin.achieve(p,!assembler?"forge":machine.plan==Assembly.LAMP?"assemble":"supplies");
             if (recipe.usesShaft()&&machine.limit>0)stations.plugin.achieve(p,"restock");
         }
         return "完成";

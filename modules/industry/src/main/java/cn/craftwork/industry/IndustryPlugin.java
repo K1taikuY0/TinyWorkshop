@@ -11,7 +11,7 @@ public class IndustryPlugin extends WorkshopModule implements WorkshopView {
     public Set<String> features() { return Set.of("helpers","industry","trade"); }
     protected void start() throws Exception {
         stations=new Stations(core);
-        listen(stations);
+        listen(stations);listen(new PoweredTools(this,core));
     }
     protected void stop(){if(stations!=null)stations.close();}
     protected boolean use(Player p,Block b,ItemStack item){return b!=null&&stations.click(p,b,item);}

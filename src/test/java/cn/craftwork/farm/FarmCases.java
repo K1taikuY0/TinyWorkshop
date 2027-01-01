@@ -112,4 +112,51 @@ public final class FarmCases {
         assertNotEquals(org.bukkit.event.Event.Result.DENY,e.useInteractedBlock());
         assertTrue(Farm.ripe(b));
     }
+    private static BlockDropItemEvent harvestWithHoe(PlayerMock who,Block b,Material type,int n,boolean cancelled,boolean special){
+        var seed=Replant.SEEDS.get(type);
+        b.getRelative(0,-1,0).setType(type==Material.NETHER_WART?Material.SOUL_SAND:Material.FARMLAND);
+        b.setType(type);grow(b);var state=b.getState();
+        // The mock's getState() resets age. Supply the actual pre-break data just as Paper does.
+        state.setBlockData(b.getBlockData());
+        assertEquals(((Ageable)b.getBlockData()).getMaximumAge(),((Ageable)state.getBlockData()).getAge(),"snapshot "+type);
+        b.setType(Material.AIR,false);assertEquals(type,state.getType(),"type after "+type);
+        Farm.set(b,special?new Breeding.Crop("honey",""):null);
+        var drops=new ArrayList<Item>();
+        drops.add(world.dropItem(b.getLocation(),ItemStack.of(seed,n)));
+        var event=new BlockDropItemEvent(b,state,who,drops);event.setCancelled(cancelled);
+        assertTrue(plain(drops.getFirst().getItemStack(),seed),"seed "+seed);
+        assertEquals(who.getWorld(),b.getWorld());
+        assertEquals(type==Material.NETHER_WART?Material.SOUL_SAND:Material.FARMLAND,b.getRelative(0,-1,0).getType(),"soil");
+        server.getPluginManager().callEvent(event);
+        if(!special&&!who.isSneaking()&&!cancelled&&n>1&&who.getInventory().getItemInMainHand().getType().name().endsWith("_HOE"))
+            assertEquals(n-1,drops.getFirst().getItemStack().getAmount(),"reservation "+type);
+        ticks(1);return event;
+    }
+    public static void replant(){
+        var who=server.addPlayer("Gardener");ticks(2);who.setGameMode(GameMode.SURVIVAL);
+        who.getInventory().setItemInMainHand(ItemStack.of(Material.WOODEN_HOE));
+        var b=world.getBlockAt(749,70,651);b.getChunk().load();who.teleport(b.getLocation().clone().add(1,0,0));
+        for(var crop:Replant.SEEDS.keySet()){
+            var result=harvestWithHoe(who,b,crop,3,false,false);
+            assertEquals(crop,b.getType());assertEquals(0,((Ageable)b.getBlockData()).getAge());
+            assertEquals(2,result.getItems().getFirst().getItemStack().getAmount());
+        }
+        assertTrue(w.done(who,"replant"));
+        var last=harvestWithHoe(who,b,Material.WHEAT,1,false,false);assertTrue(last.getItems().isEmpty());
+        who.setSneaking(true);var clearing=harvestWithHoe(who,b,Material.CARROTS,3,false,false);
+        assertEquals(Material.AIR,b.getType());assertEquals(3,clearing.getItems().getFirst().getItemStack().getAmount());
+    }
+    public static void skipReplant(){
+        var who=server.addPlayer("Gardener2");ticks(2);who.setGameMode(GameMode.SURVIVAL);
+        who.getInventory().setItemInMainHand(ItemStack.of(Material.IRON_HOE));
+        var b=world.getBlockAt(753,70,651);b.getChunk().load();who.teleport(b.getLocation().clone().add(1,0,0));
+        for(boolean special:new boolean[]{true,false}){
+            var e=harvestWithHoe(who,b,Material.WHEAT,3,!special,special);
+            assertEquals(Material.AIR,b.getType());assertEquals(3,e.getItems().getFirst().getItemStack().getAmount());
+        }
+        who.getInventory().setItemInMainHand(ItemStack.of(Material.IRON_AXE));
+        var e=harvestWithHoe(who,b,Material.WHEAT,2,false,false);
+        assertEquals(Material.AIR,b.getType());assertEquals(2,e.getItems().getFirst().getItemStack().getAmount());
+        assertFalse(w.done(who,"replant"));
+    }
 }

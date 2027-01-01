@@ -30,15 +30,17 @@ final class Stations implements Listener {
     static final NamespacedKey LINK=key("storage");
     boolean dirty;
     long clock;
-    static boolean helper(String id){return id.equals("farmer")||id.equals("miner");}
+    static boolean helper(String id){return Helpers.helper(id);}
     static final class Node {
         String token,kind,product,position;
         UUID owner;
         int level=1,charge=0,limit=0;
         Production.Stock store;
+        Assembly plan=Assembly.LAMP;
+        Helpers.Style style=Helpers.Style.BASIC;
         Node(String kind,UUID owner,long time) {
             this.kind=kind;this.owner=owner;token=UUID.randomUUID().toString();
-            product=kind.equals("miner")?"iron":"wheat";
+            product=helper(kind)?Helpers.job(kind).product():"wheat";
             store=new Production.Stock(0,time);
             position="";
         }
@@ -51,14 +53,18 @@ final class Stations implements Listener {
             return w.getBlockAt(x,y,z);
         }
         boolean mine(Player p){return p.getUniqueId().equals(owner);}
-        long period(Settings c){return Production.period(kind.equals("miner")?c.ironSeconds():c.wheatSeconds(),level);}
+        long period(Settings c){return Helpers.job(kind).period(c,level,style);}
+        int capacity(Settings c){return style.capacity(c);}
+        Material payment(){return Helpers.job(kind).output();}
+        boolean custom(){return helper(kind)&&Helpers.byProduct(product)==null;}
+        String title(){return (style==Helpers.Style.BASIC?"":style.title+" · ")+name(kind);}
         void settle(long time,Settings c){
             if(!helper(kind))return;
-            if(!position.isEmpty()&&c.on("helpers")&&(c.on("farm")||product.equals("iron")||product.equals("wheat")))store=store.advance(time,period(c),c.capacity());
+            if(!position.isEmpty()&&c.on("helpers")&&(c.on("farm")||!custom()))store=store.advance(time,period(c),capacity(c));
             else store=new Production.Stock(store.count(),time);
         }
         ItemStack portable(){
-            var out=make(kind);
+            var out=helper(kind)?Helpers.item(Helpers.job(kind),style):make(kind);
             if(helper(kind)){
                 var m=out.getItemMeta();
                 m.getPersistentDataContainer().set(LINK,PersistentDataType.STRING,token);
@@ -69,7 +75,7 @@ final class Stations implements Listener {
             return out;
         }
     }
-    static String label(String s){return s.equals("iron")?"粗铁":name(s);}
+    static String label(String s){return Helpers.label(s);}
     Stations(Workshop w) throws Exception {
         plugin=w;
         db=new StationStore(w.getDataFolder().toPath().resolve("stations.yml"));
@@ -98,7 +104,7 @@ final class Stations implements Listener {
         save();
     }
     void settle(Node a,long now){
-        if(!plugin.on("farm")&&!Set.of("iron","wheat").contains(a.product))
+        if(!plugin.on("farm")&&a.custom())
             a.store=new Production.Stock(a.store.count(),now);
         else a.settle(now,plugin.cfg);
     }
@@ -116,12 +122,16 @@ final class Stations implements Listener {
             x.setInvulnerable(true);x.setPersistent(false);x.setSilent(true);
             x.setDisabledSlots(EquipmentSlot.HAND,EquipmentSlot.OFF_HAND,EquipmentSlot.FEET,
                 EquipmentSlot.LEGS,EquipmentSlot.CHEST,EquipmentSlot.HEAD);
-            x.customName(text(name(a.kind)+" · "+label(a.product)+" Lv."+a.level,net.kyori.adventure.text.format.NamedTextColor.YELLOW));
+            x.customName(text(a.title()+" · "+label(a.product)+" Lv."+a.level,net.kyori.adventure.text.format.NamedTextColor.YELLOW));
             x.setCustomNameVisible(true);
             var eq=x.getEquipment();
             eq.setHelmet(ItemStack.of(a.kind.equals("farmer")?Material.CARVED_PUMPKIN:Material.IRON_HELMET));
             eq.setChestplate(ItemStack.of(Material.LEATHER_CHESTPLATE));
-            eq.setItemInMainHand(ItemStack.of(a.kind.equals("farmer")?Material.WOODEN_HOE:Material.STONE_PICKAXE));
+            var job=Helpers.job(a.kind);
+            eq.setItemInMainHand(ItemStack.of(switch(job.family()){
+                case CROP->Material.WOODEN_HOE;case ORE->Material.STONE_PICKAXE;
+                case ANIMAL->Material.SHEARS;case MONSTER->Material.IRON_SWORD;}));
+            eq.setItemInOffHand(ItemStack.of(job.output()));
         });
         models.put(a.token,stand);
     }
@@ -138,7 +148,7 @@ final class Stations implements Listener {
             if(!plugin.cfg.on("industry"))e.setCancelled(true);
             return;
         }
-        if(!Crafting.isStation(id)||e.getBlock().getType()!=Material.BARREL||!plugin.cfg.recipeEnabled(id)){
+        if(!Helpers.station(id)||e.getBlock().getType()!=Material.BARREL||!plugin.cfg.recipeEnabled(id)){
             e.setCancelled(true);return;
         }
         var p=e.getPlayer();
@@ -167,20 +177,20 @@ final class Stations implements Listener {
             else pd.remove(at("shaft",b));
             return;
         }
-        if(!Crafting.isStation(id)||!(b.getState() instanceof Barrel barrel))return;
+        if(!Helpers.station(id)||!(b.getState() instanceof Barrel barrel))return;
         long now=System.currentTimeMillis();
         var token=it.getPersistentDataContainer().get(LINK,PersistentDataType.STRING);
         Node a=token==null?new Node(id,e.getPlayer().getUniqueId(),now):all.get(token);
         if(a==null)return;
+        if(token==null&&helper(id))a.style=Helpers.style(it);
         a.position=BlockPositions.pos(b);a.store=new Production.Stock(a.store.count(),now);
         barrel.getPersistentDataContainer().set(NODE,PersistentDataType.STRING,a.token);
         barrel.update(false,false);
         all.put(a.token,a);where.put(a.position,a);changed();
         if(helper(id))plugin.achieve(e.getPlayer(),"helper");
-        msg(e.getPlayer(),switch(id){
-            case "miner","farmer"->name(id)+"开工。空手收货，潜行空手收回。";
+        msg(e.getPlayer(),helper(id)?a.title()+"开工 · 每 "+Helpers.duration(a.period(plugin.cfg))+" 一份。指南针右键管理。":switch(id){
             case "hammer"->"放入"+inputs(plugin.cfg.processing().hammer())+"，用煤或木炭锻主轴。";
-            case "assembler"->"用主轴连接蒸汽锤，放入"+inputs(plugin.cfg.processing().assembler())+"。";
+            case "assembler"->"用主轴连接蒸汽锤，指南针右键选产品。默认生产铜矿灯。";
             default->"左上格放商品，其他格留给收款。每件售价 1 颗绿宝石。";
         });
     }
@@ -207,6 +217,7 @@ final class Stations implements Listener {
         }
         if(!helper(a.kind)){
             if(a.kind.equals("assembler")&&id(hand).equals("lamp")&&plugin.cfg.on("industry")){
+                if(a.plan!=Assembly.LAMP){tip(p,"先用指南针把装配机切回铜矿灯");return true;}
                 a.limit=a.limit==0?plugin.cfg.stock():0;
                 changed();tip(p,a.limit==0?"已取消常备数量":"常备 "+a.limit+" 盏 · 把红石块放在装配机旁");return true;
             }
@@ -218,7 +229,7 @@ final class Stations implements Listener {
         settle(a,now);dirty=true;
         if(hand.getType().isAir()){
             collectOne(p,a,now);
-        }else if(p.isSneaking()&&plain(hand,a.kind.equals("miner")?Material.RAW_IRON:Material.WHEAT)){
+        }else if(p.isSneaking()&&plain(hand,a.payment())){
             if(a.level>=plugin.cfg.maxLevel())tip(p,"小人已满级");
             else if(hand.getAmount()<plugin.cfg.upgrade())tip(p,"手持 "+plugin.cfg.upgrade()+" 份材料即可升级");
             else {
@@ -233,7 +244,7 @@ final class Stations implements Listener {
             else if(!a.product.equals(target)){
                 a.product=target;a.store=new Production.Stock(0,now);removeModel(a);changed();if(!target.equals("wheat"))plugin.achieve(p,"switch");tip(p,"改种 "+label(target));
             }
-        }else tip(p,"空手收货 · 潜行空手收回 · 潜行手持 "+plugin.cfg.upgrade()+" 份"+(a.kind.equals("miner")?"粗铁":"小麦")+"升级");
+        }else tip(p,"空手收货 · 潜行空手收回 · 潜行手持 "+plugin.cfg.upgrade()+" 份"+name(a.payment().name())+"升级");
         return true;
     }
     void collectOne(Player p,Node a,long now){
@@ -355,13 +366,13 @@ final class Stations implements Listener {
             String state,hint;
             Material icon;
             if(helper(a.kind)){
-                icon=a.kind.equals("farmer")?Material.WHEAT:Material.RAW_IRON;
+                icon=a.payment();
                 boolean paused=world==null||!plugin.cfg.in(world)||!plugin.cfg.on("helpers")||
-                    (!plugin.on("farm")&&!Set.of("wheat","iron").contains(a.product));
-                var stock=paused?a.store:a.store.advance(now,a.period(plugin.cfg),plugin.cfg.capacity());
+                    (!plugin.on("farm")&&a.custom());
+                var stock=paused?a.store:a.store.advance(now,a.period(plugin.cfg),a.capacity(plugin.cfg));
                 long wait=Math.max(1,(a.period(plugin.cfg)-Math.max(0,now-stock.tick())+999)/1000);
-                state=label(a.product)+" "+stock.count()+"/"+plugin.cfg.capacity()+" · Lv."+a.level;
-                hint=paused?"暂停生产":stock.count()>=plugin.cfg.capacity()?"仓库已满 · 请收货":"下份约 "+wait+" 秒";
+                state=label(a.product)+" "+stock.count()+"/"+a.capacity(plugin.cfg)+" · Lv."+a.level;
+                hint=paused?"暂停生产":stock.count()>=a.capacity(plugin.cfg)?"仓库已满 · 请收货":"下份约 "+wait+" 秒";
             }else if(a.kind.equals("stall")){
                 icon=Material.EMERALD;
                 state="小摊 · 每件 1 颗绿宝石";
@@ -369,9 +380,9 @@ final class Stations implements Listener {
             }else{
                 icon=a.kind.equals("hammer")?Material.ANVIL:Material.PISTON;
                 state=b==null?"区块未加载 · 暂停":find(b)!=a?"找不到对应工位":machines.status(a,b,plugin.cfg);
-                hint=a.kind.equals("hammer")?"剩余蒸汽 "+a.charge+" 次":a.limit>0?"常备 "+a.limit+" 盏":"连续生产";
+                hint=a.kind.equals("hammer")?"剩余蒸汽 "+a.charge+" 次":a.limit>0?"常备 "+a.limit+" 盏":"正在装配 · "+a.plan.label();
             }
-            rows.add(new WorkshopView.Entry(icon,name(a.kind),location,state,hint));
+            rows.add(new WorkshopView.Entry(icon,a.title(),location,state,hint));
         }
         return List.copyOf(rows);
     }
@@ -382,7 +393,7 @@ final class Stations implements Listener {
         for(var a:where.values()){
             if(!helper(a.kind)||!a.mine(p))continue;
             var b=a.block();
-            if(!plugin.on("farm")&&!Set.of("iron","wheat").contains(a.product))continue;
+            if(!plugin.on("farm")&&a.custom())continue;
             if(b==null||!b.getWorld().equals(p.getWorld())||b.getLocation().distanceSquared(p.getLocation())>48*48||find(b)!=a)continue;
             settle(a,now);
             dirty=true;

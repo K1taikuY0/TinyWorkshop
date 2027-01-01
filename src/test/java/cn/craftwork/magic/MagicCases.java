@@ -76,7 +76,43 @@ public final class MagicCases {
         use(owner,fire.getRelative(BlockFace.NORTH,2),make("wand"),false);
         use(owner,fire,make("wand"),false);assertTrue(w.done(owner,"ward"));
         assertTrue(pal.hasPotionEffect(PotionEffectType.REGENERATION));assertFalse(far.hasPotionEffect(PotionEffectType.REGENERATION));
+        owner.setSneaking(true);assertTrue(magic.magic.portable(owner));
+        pal.setSneaking(true);pal.getInventory().setItemInMainHand(make("wand"));assertFalse(magic.magic.portable(pal));
+        owner.setSneaking(false);assertFalse(magic.magic.portable(owner));
         pal.removePotionEffect(PotionEffectType.REGENERATION);use(owner,fire,make("wand"),false);
         assertFalse(pal.hasPotionEffect(PotionEffectType.REGENERATION));
+    }
+    public static void sigils(PlayerMock who,Block lamp){
+        lamp.setType(Material.LANTERN);use(who,lamp,make("wand"),false);
+        assertTrue(magic.spells.marked(lamp));
+        use(who,lamp,GuidePlugin.compass(),false);
+        who.getInventory().addItem(ItemStack.of(Material.AMETHYST_SHARD,2),ItemStack.of(Material.GLOW_BERRIES,2));
+        assertTrue(label(top(who).getItem(31)).contains("微光印记"));click(who,31);
+        assertEquals(1,Backpack.tagged("sigil",1).have(who));
+        assertTrue(magic.spells.inscribe(who,lamp));assertTrue(w.done(who,"inscribe"));
+        assertEquals(0,Backpack.vanilla(Material.AMETHYST_SHARD,1).have(who));
+        assertEquals(0,Backpack.vanilla(Material.GLOW_BERRIES,1).have(who));
+    }
+    public static void lamp(){
+        var who=server.addPlayer("LampTest");ticks(2);who.setGameMode(GameMode.SURVIVAL);
+        var b=world.getBlockAt(733,70,651);b.getChunk().load();who.teleport(b.getLocation());
+        b.setType(Material.SOUL_LANTERN);who.getInventory().addItem(ItemStack.of(Material.AMETHYST_SHARD),ItemStack.of(Material.GLOW_BERRIES,2));
+        assertFalse(magic.spells.inscribe(who,b));assertTrue(who.getInventory().contains(Material.GLOW_BERRIES,2));
+        use(who,b,make("wand"),false);assertTrue(magic.spells.marked(b));
+        use(who,b,GuidePlugin.compass(),false);who.teleport(b.getLocation().clone().add(15,0,0));
+        assertFalse(magic.spells.inscribe(who,b));assertEquals(0,Backpack.tagged("sigil",1).have(who));
+        who.teleport(b.getLocation());assertTrue(magic.spells.inscribe(who,b));
+        assertFalse(magic.spells.inscribe(who,b));assertEquals(1,Backpack.tagged("sigil",1).have(who));
+        assertEquals(1,Backpack.vanilla(Material.GLOW_BERRIES,1).have(who));use(who,b,make("wand"),true);
+        assertFalse(magic.spells.marked(b));
+    }
+    public static void effects(){
+        assertTrue(Spellcraft.night(7));assertFalse(Spellcraft.night(8));
+        var who=server.addPlayer("NightWatch");ticks(2);
+        Spellcraft.effect(who,PotionEffectType.NIGHT_VISION,300);
+        assertTrue(who.hasPotionEffect(PotionEffectType.NIGHT_VISION));
+        who.addPotionEffect(new org.bukkit.potion.PotionEffect(PotionEffectType.SPEED,50,2));
+        Spellcraft.effect(who,PotionEffectType.SPEED,70);
+        assertEquals(2,who.getPotionEffect(PotionEffectType.SPEED).getAmplifier());
     }
 }

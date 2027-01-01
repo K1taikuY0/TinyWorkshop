@@ -1,160 +1,318 @@
 <!doctype html>
-<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>轻工坊 · 面板试玩</title>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>轻工坊 · 指南针试玩</title>
 <style>
-:root{color-scheme:dark;--ink:#f6f5dc;--mute:#a4b5b0;--bg:#101c20;--mint:#8de8bf;--gold:#ffd576;--edge:#34474b;--plate:#19292d}
-*{box-sizing:border-box}body{margin:0;color:var(--ink);font:15px/1.6 "Microsoft YaHei UI","PingFang SC",sans-serif;background-color:var(--bg);background-image:linear-gradient(#19292d 1px,transparent 1px),linear-gradient(90deg,#19292d 1px,transparent 1px);background-size:36px 36px}
-button,select{color:inherit;font:inherit;cursor:pointer;background:#22363a;border:1px solid #3d555a;border-radius:6px;padding:.43em .9em}
-button:hover,select:hover,button:focus-visible,select:focus-visible{border-color:var(--mint);outline:none;background:#28473f;color:white}
-main{max-width:1240px;margin:0 auto;padding:24px 3%}
-header,nav,.heading,.toolbar,.foot,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-header{justify-content:space-between;margin-bottom:22px}.brand{display:flex;gap:14px;align-items:center}.logo{display:grid;place-items:center;background:var(--mint);color:#112720;width:47px;height:47px;clip-path:polygon(18% 0,82% 0,82% 10%,100% 10%,100% 90%,82% 90%,82% 100%,18% 100%,18% 90%,0 90%,0 10%,18% 10%);font-weight:900;font-size:22px}
-h1,h2,h3,p{margin:0}h1{font-size:22px;line-height:1.45;letter-spacing:.06em}small,.sub,footer,.tip{font-size:13px;color:var(--mute)}small,.mono{font-family:Consolas,monospace;letter-spacing:.03em}
-.tag{background:#213d35;color:var(--mint);padding:3px 10px;font-size:12px;font-weight:700;border-radius:4px}
-nav{gap:8px;margin:0 0 18px}nav button{font-size:14px}nav button.active{border-color:var(--mint);color:var(--mint);background:#213e35}
-.stage{display:grid;grid-template-columns:minmax(0,2.15fr) minmax(295px,1fr);gap:18px}
-section,aside{border:1px solid var(--edge);border-radius:10px;background:var(--plate);min-width:0;box-shadow:0 5px 0 #0b161a}
-section{padding:18px}.heading{margin-bottom:16px;justify-content:space-between}.heading h2{font-size:20px;line-height:1.4}.heading button{font-size:13px;padding:4px 12px}
-.grid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:5px;background:#101c20;border:5px solid #101c20;border-radius:6px}
-.cell,.empty{position:relative;aspect-ratio:1.12;border:1px solid #253537;border-radius:4px;min-width:0;display:flex;align-items:center;justify-content:center;flex-direction:column;background:#172529}
-.empty.deco{background:#1d3939;border-color:#1d4241}
-.cell{background:#30454a;border-color:#55676a #3b5155 #1e2e31 #55676a;box-shadow:inset 0 -3px 0 #1d3034;padding:0;color:#e6efec}
-.cell .short{font-size:clamp(10px,1.02vw,13px);white-space:nowrap;line-height:1.25;margin:3px 0 4px;max-width:100%;overflow:hidden}
-.glyph{font-weight:800;color:var(--mint);font-size:clamp(14px,1.6vw,21px);line-height:1.2;letter-spacing:.04em;text-shadow:0 2px 0 #101c20}
-.cell.key{background:#4b4330;border-color:#887545 #625533 #2a2c27 #887545}.key .glyph{color:var(--gold)}.cell.action:after{content:"";position:absolute;right:4px;top:4px;width:4px;height:4px;background:var(--mint)}
-.cell.locked{background:#202d32;border-color:#334248}.locked .glyph{color:#8a999a}
-.cell:hover,.cell.selected,.cell:focus-visible{background:#284a41;border-color:var(--mint);outline:1px solid var(--mint);z-index:2}
-.foot{margin-top:14px;justify-content:space-between}.foot span:before{content:"";display:inline-block;width:7px;height:7px;margin-right:7px;background:var(--mint)}
-aside{padding:22px;display:flex;flex-direction:column}
-aside h3{font-size:23px;line-height:1.45;margin:10px 0 14px;overflow-wrap:anywhere}
-aside small{color:var(--mint)}.desc{border-top:1px solid var(--edge);padding:14px 0;min-height:150px}.desc p{margin:0 0 10px;font-size:15px;color:#d3dfdf;overflow-wrap:anywhere}.desc p.good{color:#a2ecbd}.desc p.warn{color:#ffbc96}.desc p.go{color:var(--gold)}
-#notice{color:var(--gold);font-size:14px;margin:6px 0 12px}.primary{background:var(--mint);color:#142822;border:0;font-weight:bold;width:100%;padding:10px}.primary:hover{color:var(--ink)}
-aside .tech{margin-top:auto;padding-top:20px;font-size:12px;line-height:1.6;color:var(--mute);word-break:break-all}.tech b{color:#bcd7d0;font-weight:500}
-.toolbar{margin:20px 0 15px}.toolbar button{padding:4px 11px;font-size:13px}.toolbar strong{font-size:14px;color:var(--mint)}.toolbar select{max-width:100%;font-size:13px}
-footer{border-top:1px solid var(--edge);padding:12px 0 4px}.tip{color:var(--mute)}#reset{color:var(--mint)}
-@media(max-width:950px){.stage{grid-template-columns:1fr}aside{padding:16px}.desc{min-height:0}.cell{aspect-ratio:1.18}.glyph{font-size:18px}.cell .short{font-size:12px}.empty{aspect-ratio:1.18}.desc p{margin-bottom:4px}aside h3{font-size:19px;margin:5px 0 7px}.tech{display:none}}
-@media(max-width:600px){main{padding:12px 9px}header{gap:9px;margin-bottom:12px}.brand{gap:9px}h1{font-size:17px}.logo{height:34px;width:34px;font-size:17px}header .sub,.tag{display:none}button,select{font-size:13px}nav{gap:5px;margin-bottom:11px}nav button{font-size:12px;padding:5px 8px}section{padding:10px}.heading{gap:6px;margin-bottom:9px}.heading h2{font-size:16px}.heading button{font-size:12px}.grid{gap:2px;border-width:3px}.cell,.empty{aspect-ratio:.82}.cell .short{font-size:9px;max-width:100%;margin:3px 0 0}.cell .short.long{display:none}.glyph{font-size:14px}.cell.action:after{width:3px;height:3px;right:2px;top:2px}.foot{gap:5px;margin-top:9px}.foot .tip,.foot .sub{font-size:11px}.stage{gap:13px}aside{padding:12px 14px}.desc{padding:8px 0}.desc p{font-size:14px}.toolbar{gap:6px}.toolbar strong{width:100%}.toolbar select{width:100%}#reset{padding:5px 7px;font-size:12px}footer{font-size:12px}}
-@media(max-width:365px){.cell .short{display:none}.cell,.empty{aspect-ratio:.95}}
-</style>
-<main>
-<header><div class="brand"><div class="logo">坊</div><div><h1>轻工坊 · 面板试玩</h1><span class="sub">TinyWorkshop 0.2.0　/　Paper 26.3　/　原版客户端</span></div></div><div class="row"><span class="tag">离线预览</span><button id="reset">重新体验</button></div></header>
-<nav id="tabs"></nav>
-<div class="stage">
-<section>
-<div class="heading"><h2 id="title"></h2><div class="row"><button id="back">← 返回</button><button id="home">首页</button></div></div>
-<div class="grid" id="grid"></div>
-<div class="foot"><span class="sub">带绿点的格子可以切换页面</span><div class="tip">悬停看说明，手机先点选再查看</div></div>
+*{box-sizing:border-box}
+:root{--paper:#f5f4ed;--ink:#143f38;--weak:#58736c;--line:#d9e1d6;--bright:#0a7158;--sand:#fbefd1;--mint:#e1f2e5;--card:#fffefa}
+html,body{min-height:100%;margin:0}
+body{color:var(--ink);background-color:var(--paper);background-image:radial-gradient(#c6d2c783 .7px,transparent .9px);background-size:17px 17px;font:16px/1.65 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif}
+button,select{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button{background:none;border:0;padding:0}button:disabled{cursor:default;opacity:.42}button:focus-visible,select:focus-visible{outline:3px solid #dc932e;outline-offset:3px}
+h1,h2,h3,p{margin:0}svg{flex-shrink:0;display:block;width:24px;height:24px}
+.wrap{width:min(1110px,calc(100% - 64px));margin:0 auto}
+header{background:#103f37;color:#fffdf2;border-bottom:4px solid #99cf90}
+header .wrap,.row,.brand,.tools,.tag,.scene,.nav,.tools button,.banner,.choice,.panelTop,.help,.status{display:flex;align-items:center}
+header .wrap{justify-content:space-between;min-height:80px;gap:12px}
+.brand{font-size:23px;font-weight:740;letter-spacing:.03em;gap:12px;white-space:nowrap}
+.brand svg{width:36px;height:36px}.brand small{font:600 11px/1.4 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.16em;color:#b1d6be;border-left:1px solid #6a9387;padding-left:15px;margin-left:4px}
+.tag{border:1px solid #4b776a;border-radius:99px;font:600 12px/1 ui-monospace,monospace;padding:7px 11px;color:#d9e8da}
+.tools{gap:18px}.tools button{gap:6px;font-size:14px;padding:8px 0}.tools button svg{width:17px;height:17px}
+.tools button:hover{color:#b7ecaa}
+main{padding:36px 0 20px}
+.banner{justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:22px}
+.banner h1{font-size:clamp(25px,3vw,34px);line-height:1.5;letter-spacing:.02em}
+.banner p,.muted{font-size:14px;color:var(--weak)}.banner p{margin-top:3px}
+.scene{gap:10px;font-size:14px;color:var(--weak)}
+select{font-size:14px;background:var(--card);color:var(--ink);border:1px solid #b7cdbf;border-radius:9px;padding:9px 27px 9px 13px;max-width:260px}
+.layout{display:grid;grid-template-columns:minmax(0,2.23fr) minmax(280px,1fr);gap:22px;align-items:start}
+.panel,aside section{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 5px 0 #dce4d9}
+.panel{min-width:0;overflow:hidden}
+.panelTop{justify-content:space-between;padding:14px 22px;gap:12px;border-bottom:1px solid var(--line);background:#fcfcf6}
+.nav{gap:9px;font-size:14px}.nav button,.help,.status{display:inline-flex;align-items:center;gap:6px}
+.nav button{font-size:14px;font-weight:560;border-radius:7px;padding:5px 9px}
+.nav svg,.status svg{width:17px;height:17px}.nav button:hover:not(:disabled){background:var(--mint);color:var(--bright)}
+.status{border-radius:6px;color:#36735f;padding:4px 10px;font-size:12px;background:#e9f4e9}
+.content{padding:25px 32px 30px}
+h2{font-size:24px;line-height:1.45;margin:0 0 15px}
+#lines{color:#3b574f;display:grid;gap:6px;margin-bottom:19px;font-size:15px;overflow-wrap:anywhere}
+#lines:empty{display:none}
+#lines p{padding:2px 0}#lines p:first-child{font-weight:650;color:#1c5a47}
+#lines.start{grid-template-columns:repeat(2,minmax(0,1fr))}#lines.start p:not(:first-child){border:1px solid var(--line);border-radius:7px;padding:6px 12px}
+#lines.start p:first-child{grid-column:1/-1}
+#choices{display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));gap:10px}
+.choice{position:relative;min-height:54px;background:#f3f7ef;gap:10px;border-radius:11px;border:1px solid #d6e3d6;box-shadow:0 2px 0 #d2e0d1;text-align:left;padding:12px 14px;font-size:15px;font-weight:590;line-height:1.6;transition:background .14s,transform .14s;overflow-wrap:anywhere}
+.choice:hover,.choice:focus-visible{background:#e2f2e3;border-color:#8cba9f;transform:translateY(-1px)}.choice:active{transform:translateY(1px);box-shadow:none}
+.choice .arrow{width:17px;height:17px;margin-left:auto;opacity:.68}
+.choice .glyph{display:grid;place-items:center;background:var(--iconbg,#ddeddf);border-radius:10px;min-width:38px;width:38px;height:38px;color:var(--icon,#266c53)}
+.choice.lane{padding:16px;min-height:88px;background:#fff}
+.choice.lane:hover{background:#fbfcf5;border-color:var(--icon)}
+.lane strong{display:block;font-size:18px;color:var(--ink)}.lane small{display:block;color:var(--weak);font-weight:500;font-size:13px}
+.choice.primary{color:white;background:#11674f;border-color:#0e6952;box-shadow:0 2px 0 #10493b}
+.choice.primary:hover{background:#095943}.choice.primary small,.choice.primary strong{color:#fff}
+.choice.primary .glyph{background:#307a63;color:#ffe391}
+.choice.gold{background:#fff2cb;border-color:#edcf86;box-shadow:0 2px 0 #ebd599;color:#835007}
+.choice.grow{grid-column:1/-1}
+#choices.dense .choice{font-size:14px;padding:10px 12px;gap:4px}
+#grid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:5px;background:#dbe5da;border-radius:12px;padding:9px}
+#grid:empty{display:none}
+.cell{display:grid;place-items:center;border-radius:6px;min-height:58px;color:#9ba99b;background:#edf0e9;aspect-ratio:1/1.08}
+.cell.filled{font-size:12px;line-height:1.3;text-align:center;background:#fffef8;color:var(--ink);padding:3px;overflow-wrap:anywhere;box-shadow:0 2px 0 #c0cfbf}
+.cell.isaction{background:#c0e6c7;color:#07543b;font-weight:700}.cell.selected,.cell.filled:hover{box-shadow:inset 0 0 0 2px #c08024;background:var(--sand);color:#694006}
+.cell.blank{background:#e6e8e1;color:#718074;font-size:12px;box-shadow:none}.cell svg{width:21px;height:21px}
+.tip{background:#f2f6ef;color:#355749;border-radius:9px;font-size:14px;margin-top:18px;padding:13px 15px;min-height:54px}.tip strong{color:var(--ink);display:block}.tip:empty{display:none}
+#lines p,.tip p{white-space:pre-line}
+aside{display:grid;gap:18px;min-width:0}aside section{padding:22px}h3{font-size:17px;line-height:1.55;margin-bottom:10px}
+#path{min-height:165px;color:#f4fff3;background:#154d40;box-shadow:0 5px 0 #bed6c6;border-color:#104335;position:relative;overflow:hidden}
+#path .over{display:flex;align-items:center;color:#c4e6c2;gap:8px;font-weight:650;font-size:13px}
+#path h3{color:#ffefbd;font-size:20px;line-height:1.55;margin:13px 0 6px}
+#path p{color:#deeee5;font-size:14px;min-height:48px}
+#path button{margin-top:17px;color:#ffedb4;font-weight:600;font-size:14px}
+#path button:hover{text-decoration:underline}
+.help{color:var(--bright);font-weight:600;gap:6px}
+#shortcuts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#shortcuts button{color:#335f53;background:#f5f6ef;font-size:13px;border:1px solid #dae3d8;text-align:center;border-radius:7px;min-height:38px;padding:6px}
+#shortcuts button:hover{background:var(--mint)}
+.note{color:var(--weak);font-size:13px;margin-top:14px}
+code{font:600 13px ui-monospace,monospace;color:var(--bright);border-radius:5px;background:#edf3e7;padding:2px 5px;word-break:break-word}
+footer{color:#647c73;font-size:13px;padding:22px 0 30px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+[hidden]{display:none!important}
+@media(max-width:980px){.wrap{width:min(760px,calc(100% - 40px))}.layout{grid-template-columns:1fr}aside{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.wrap{width:calc(100% - 28px)}header .wrap{min-height:65px}.brand{font-size:19px;gap:8px}.brand small{display:none}.tools{gap:10px}.tag{font-size:11px;padding:6px 8px}.tools button{font-size:13px}
+main{padding-top:21px}.banner{margin-bottom:15px}.banner p{font-size:13px}.scene{width:100%;justify-content:space-between}select{max-width:72%;font-size:14px;padding:7px 10px}
+.content{padding:18px 14px 20px}.panelTop{padding:9px 10px}.status{font-size:12px;padding:3px 7px}.nav{gap:0}.nav button{font-size:13px;padding:6px}
+h2{font-size:20px;margin-bottom:10px}#lines{font-size:14px;gap:4px;margin-bottom:14px}#choices{gap:9px;grid-template-columns:repeat(min(2,var(--cols,2)),minmax(0,1fr))}
+.choice,.choice.lane{min-height:56px;gap:8px;font-size:14px;line-height:1.5;padding:11px 9px}.choice.lane{min-height:75px}.choice .glyph{width:30px;min-width:30px;height:32px;border-radius:7px}.glyph svg{width:20px;height:20px}
+.choice .arrow{display:none}.lane strong{font-size:16px}.lane small{font-size:12px}
+#grid{gap:3px;padding:4px}.cell{min-height:35px;aspect-ratio:auto}.cell.filled,.cell.blank{font-size:11px;padding:2px 0;min-height:52px}.cell svg{height:16px;width:16px}
+aside{grid-template-columns:1fr}aside section{padding:18px}.tip{font-size:13px;padding:10px}.note{font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){.choice{transition:none;transform:none!important}}
+</style></head>
+<body>
+<header><div class="wrap">
+<div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><g fill="none" stroke="#fde298" stroke-width="2.5"><circle cx="20" cy="20" r="15"/><path d="M20 1v5M1 20h5M34 20h5M20 34v5"/></g><path fill="#fff2ca" d="M12 29l5-12 12-6-6 12z"/><path fill="#88c899" d="M12 29l5-12 6 6z"/><circle cx="20" cy="20" r="1.8" fill="#154c40"/></svg>轻工坊<small>TinyWorkshop</small></div>
+<div class="tools"><span class="tag">v0.3.0</span><button id="reset">重新试玩</button></div>
+</div></header>
+<main class="wrap">
+<div class="banner"><div><h1>工坊指南针</h1><p>点按钮试走一遍。材料和工位来自示例存档，操作只在本页生效。</p></div>
+<label class="scene">跳到场景 <select id="scene" aria-label="跳到场景"></select></label></div>
+<div class="layout">
+<section class="panel" aria-label="游戏面板预览">
+<div class="panelTop"><div class="nav"><button id="back">上一级</button><button id="home">工坊首页</button></div><span class="status" id="mode">文字面板</span></div>
+<div class="content"><h2 id="title" tabindex="-1"></h2>
+<div id="lines"></div><div id="choices"></div><div id="grid"></div>
+<div class="tip" id="tip" role="status" aria-live="polite"></div></div>
 </section>
-<aside aria-live="polite"><small id="position"></small><h3 id="name"></h3><div class="desc" id="info"></div><div id="notice"></div><button id="enter" class="primary"></button><div class="tech"><b id="material"></b><div id="model"></div></div></aside>
+<aside><section id="path"><div class="over" id="over">试玩提示</div><h3 id="step"></h3><p id="guide"></p><button id="forward"></button></section>
+<section><h3>从现场打开</h3><div id="shortcuts"></div>
+<p class="note">进服后拿指南针对准相应方块右键。随时用 <code>/wf</code> 回首页，遗失指南针用 <code>/wf compass</code> 补领。</p></section></aside>
 </div>
-<div class="toolbar" id="scene"><strong>现场查看</strong></div>
-<div class="toolbar"><strong>全部页面</strong><select id="pages" aria-label="跳转到指定页面"></select><div id="count" class="tip"></div></div>
-<footer>格子、名称、说明和示例库存取自本版插件离线测试。为便于辨认，网页用文字标记代替游戏物品图标。预览不会连接服务器、发放物品或修改存档。每日委托与计时以实际游戏为准。</footer>
-</main>
+</main><footer class="wrap"><span id="count"></span><span>Paper 26.3　·　网页按实测面板内容排版，游戏内使用原版界面</span></footer>
 <script>
 const pages=__PANELS__;
-const $=id=>document.getElementById(id), tags={home:'工坊首页',recipes:'工作台',helpers:'小人与仓库',farm:'田园杂交',industry:'自动工坊',magic:'微光灯路',adventure:'野外挑战',orders:'每日委托',awards:'里程碑'};
-const places={helper:'小麦小人',machine:'蒸汽锤',assembler:'装配机',market:'小摊',field:'麦田',kitchen:'空锅',pig:'小猪',wild:'野外图鉴',fire:'营火',lantern:'灯笼',altar:'召唤台',gates:'界门'};
-const shortcuts={starter:'开局',next:'目标',orders:'委托',lane_helpers:'小人',lane_farm:'田园',lane_industry:'工业',lane_magic:'微光',lane_adventure:'野外',recipes:'配方',recipe_farmer:'麦农',recipe_miner:'矿工',recipe_lamp:'矿灯',recipe_wand:'光杖',recipe_hammer:'锻锤',recipe_assembler:'装配',recipe_stall:'小摊',stations:'工位',collect:'收货',crops:'杂交',awards:'奖励',boss:'首领',gates:'界门',help:'说明',refresh:'刷新',home:'首页',back:'返回',close:'关闭',confirm:'确认',cancel:'取消',pin:'追踪',complete:'完成',missing:'缺灯',ward:'灯阵',line:'主轴',stock:'补货',steam:'供汽',blank:'空',gate_sea:'海',gate_forest:'林',gate_sky:'岛',mark:'灯笼',buy:'购买',return:'返程',result:'结果',prepare:'准备',action:'操作',collect_one:'收货',take:'收回',machine_status:'状态',storage:'开仓',upgrade:'升级',traits:'改良'};
-let key='home',seen=[],state={claimed:false,focus:''},chosen=-1;
-const touch=()=>matchMedia('(pointer:coarse)').matches||innerWidth<640;
-const home=()=>state.claimed?'ready':'home';
-function nextKey(i){
- const cell=pages[key].slots[i],m=cell.model;
- if(m==='menu_back')return 'back';
- if(m==='menu_home'||m==='menu_close')return home();
- if(key==='start'&&i===31)return 'ready';
- if(key.startsWith('step_')&&m==='menu_pin')return home();
- if((key==='home'||key==='ready')&&i===4&&state.focus)return state.focus;
- if(state.claimed&&pages[key].to[i]==='recipe_farmer')return 'ready_recipe';
- return pages[key].to[i]||null;
+
+const $=id=>document.getElementById(id);
+const shapes={
+  back:'M20 12H4m7-7-7 7 7 7',home:'M3 10l9-7 9 7v10H3z M9 20v-7h6v7',
+  arrow:'M9 5l7 7-7 7',reset:'M4 11a8 8 0 1 1 2 6M4 5v6h6',
+  lane_helpers:'M5 6h14v10H5z M8 6V3h8v3 M9 10v2 M15 10v2 M8 16v5 M16 16v5 M2 9v5 M22 9v5',
+  lane_farm:'M12 21V11C12 6 16 3 21 4c0 6-2 9-9 9 M12 17c0-6-4-9-10-9 1 6 4 9 10 9 M6 21h12',
+  lane_industry:'M3 20V9l6 3V8l6 4V4h5l1 16H3z M7 16h1m4 0h1m4 0h1',
+  lane_magic:'M3 21 15 9 M12 5l4 1 2-4 1 4 4 1-4 2-1 4-2-4-4-1z M4 4v5 M1.5 6.5h5 M17 16v5 M14.5 18.5h5',
+  lane_adventure:'M4 4l7 2 9 10-4 4L5 9z M3 3l3 4 M13 21l8-8 M4 20l5-5 M2 13l9 9 M14 6l7-3-3 7',
+  starter:'M3 9h18v12H3z M2 6h20v4H2z M12 6V4c-2-4-9-2-5 2h10c4-4-3-6-5-2z M12 10v11',
+  tasks:'M5 4h14v17H5z M9 2h6v4H9z M8 11l2 2 5-5 M8 17h8',
+  compass:'M12 2a10 10 0 1 1-10 10A10 10 0 0 1 12 2z M17 7l-3 7-7 3 3-7z',
+  box:'M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10',
+  torch:'M7 8h10v13H7z M5 9h14 M5 20h14 M10 8V4h4v4 M12 12v5',
+  check:'M3 12l6 6L21 6'
+};
+function icon(name,css=''){
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+  svg.setAttribute('class',css);
+  const path=document.createElementNS(svg.namespaceURI,'path');
+  for(const [k,v] of Object.entries({d:shapes[name]||shapes.box,stroke:'currentColor',fill:'none','stroke-width':'1.9','stroke-linejoin':'round','stroke-linecap':'round'}))path.setAttribute(k,v);
+  svg.append(path);return svg;
 }
-function jump(id,save=true){
- if(id==='ready'||id==='ready_recipe')state.claimed=true;
- if(id==='back'){jump(seen.pop()||home(),false);return}
- if(id==='home')id=home();
- if(!pages[id])return;
- if(save&&key!==id&&seen.length<200)seen.push(key);
- key=id;chosen=-1;
- draw();
+for(const id of ['home','back','reset','over'])$(id).prepend(icon(id==='over'?'compass':id));
+const colors={helpers:['#0f704d','#ddf0df'],farm:['#54752f','#edf4d6'],industry:['#9a501b','#f8e8d3'],magic:['#68529a','#ede5fa'],adventure:['#a74337','#f9ded6']};
+const groups=[
+ ['新手与任务',[['home','出生 · 工坊首页'],['start','领取开局材料'],['craft_first','第一次制作小人'],['ready','领取后的首页'],['tasks','任务与委托'],['awards','里程碑奖励'],['orders','每日委托'],['help','操作与反馈']]],
+ ['五个玩法',['helpers','farm','industry','magic','adventure']],
+ ['小人与背包',['minions','family_crop','family_ore','family_monster','family_animal','make_helper_gunpowder','stations','helper','pack','market']],
+ ['农牧现场',['crops','field','kitchen','food','replant','pig']],
+ ['工业生产',['industrial_recipes','line','products','machine','assembler','plans','paper','gear','upgrade_tool']],
+ ['微光与灯阵',['recipe_wand','sigil','lantern','ward','fire','wear','upgrade_boots']],
+ ['冒险现场',['wild','bosses','altar','gates','step_prospect']]
+];
+const known=new Set();
+function addgroup(label,items){
+  let g=document.createElement('optgroup');g.label=label;
+  for(const item of items){
+    const [id,title]=Array.isArray(item)?item:[item,pages[item].heading];
+    if(!pages[id]||known.has(id))continue;
+    known.add(id);g.append(new Option(title,id));
+  }
+  if(g.children.length)$('scene').append(g);
 }
-function act(i){
- const cell=pages[key].slots[i],target=nextKey(i);
- if(cell.model==='menu_refresh'){draw();return}
- if(target){
-   if(key==='start'&&i===31){state.claimed=true;seen=[];jump('ready',false);$('notice').textContent='预览已切换到领过开局材料的示例背包。';return}
-   if(cell.model==='menu_pin')state.focus=key;
-   jump(target);
- }else if(cell.action){$('notice').textContent='这项操作在游戏里生效。预览保留当前示例数据。'}
+for(const [label,items] of groups)addgroup(label,items);
+addgroup('其他小人',Object.keys(pages).filter(s=>s.startsWith('make_')));
+addgroup('所有目标',Object.keys(pages).filter(s=>s.startsWith('step_')));
+addgroup('其余面板',Object.keys(pages));
+$('count').textContent='离线试玩　·　'+Object.keys(pages).length+' 个面板状态　·　42 种小人';
+let key='home',trace=[],state={},current;
+const homeKeys=['home','ready','focus_industry','focus_magic'];
+function node(tag,text,cls){
+  let out=document.createElement(tag);if(text!=null)out.textContent=text;if(cls)out.className=cls;return out;
 }
-const names={ready:'领取材料后的首页',empty:'工位 · 尚未放置',ready_recipe:'领材料后 · 小麦小人配方',order0:'委托 · 农场交货',order1:'委托 · 矿物交货',order2:'委托 · 收成交货',helper:'现场 · 小麦小人',machine:'现场 · 蒸汽锤',assembler:'现场 · 装配机',market:'现场 · 小摊确认',fire:'现场 · 灯阵检查'};
-function choose(i){
- const c=pages[key].slots[i];if(!c)return;
- chosen=i;
- for(const node of $('grid').querySelectorAll('.cell'))node.classList.toggle('selected',Number(node.dataset.slot)===i);
- $('position').textContent='第 '+(Math.floor(i/9)+1)+' 行　/　第 '+(i%9+1)+' 格';
- $('name').textContent=c.label;$('info').replaceChildren();$('notice').textContent='';
- let notes=c.detail;
- if((key==='home'||key==='ready')&&i===4&&state.focus){
-   $('name').textContent='追踪 · '+pages[state.focus].heading;
-   notes=[20,22,24].flatMap(n=>pages[state.focus].slots[n].detail)
- }
- for(const s of notes.length?notes:[c.action?'点击查看这个选项。':'这是面板中的说明格。']){
-    const e=document.createElement('p');e.textContent=s;e.className=s.startsWith('缺')?'warn':s.startsWith('✓')?'good':s.startsWith('›')?'go':'';
-    $('info').append(e);
- }
- $('material').textContent='原版物品　'+c.icon;$('model').textContent='美术占位　'+c.model;
- let dest=nextKey(i);$('enter').hidden=!c.action&&!dest;
- $('enter').textContent=dest==='back'?'返回上一页':key==='start'&&i===31?'查看领完材料的首页':c.model==='menu_pin'?'在预览中追踪':dest?'查看'+(names[dest]||pages[dest]?.heading||'详情')+' →':c.model==='menu_refresh'?'刷新预览':'查看操作说明';
+function homeId(){return state.route?'focus_'+state.route:state.claim||state.pin?'ready':'home'}
+function go(id,push=true){
+  if(!pages[id])return;
+  if(push&&id!==key)trace.push(key);
+  key=id;render();
+  if(window.innerWidth<800&&document.querySelector('.panel').getBoundingClientRect().top<-15)
+    document.querySelector('.panel').scrollIntoView({block:'start'});
 }
-function draw(){
- const page=pages[key];
- $('title').textContent=page.heading;$('pages').value=key;
- document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.key===key||(key==='ready'&&b.dataset.key==='home')));
- $('grid').replaceChildren();
- for(let i=0;i<54;i++){
-   const c=page.slots[i];
-   let b=document.createElement(c?'button':'div');
-   if(!c){b.className=[0,1,7,8,45,46,52,53].includes(i)?'empty deco':'empty';$('grid').append(b);continue}
-   b.dataset.slot=i;
-   b.className='cell'+(nextKey(i)?' action':'')+([2,4,6].includes(i)&&(key==='home'||key==='ready')||c.model==='menu_confirm'||c.model==='menu_pin'?' key':'')+(c.model==='menu_blank'?' locked':'');
-   const plain=c.label.replace(/^[✓①②③④\s\d]+/u,'').split(/[ ·　×]/)[0];
-   const symbol=document.createElement('span');symbol.className='glyph';
-   let short=shortcuts[c.model.slice(5)]||plain.slice(0,2);
-   if(c.model.startsWith('menu_goal_'))short=plain.slice(-2);
-   if(c.model.startsWith('menu_station_'))short=plain.slice(0,2);
-   if(c.model.startsWith('menu_ingredient_')||c.model.startsWith('menu_starter_'))short=plain.slice(0,2);
-   symbol.textContent=short||'·';
-   let hint=document.createElement('span');hint.className='short';
-   hint.textContent=(key==='ready'||key==='home')&&i===4&&state.focus?pages[state.focus].heading.slice(0,4):plain===short?'':plain.length>4?plain.slice(0,4):plain;
-   if(c.model.startsWith('menu_lane_'))hint.textContent=c.label.split(/\s+/).at(-1);
-   const compact={starter:"领材料",recipes:"九宫格",collect:"附近",crops:"与料理",help:"反馈",gates:"返程",stations:"位置",boss:"战利品",awards:"里程碑"};
-   if((key==="home"||key==="ready")&&compact[c.model.slice(5)])hint.textContent=compact[c.model.slice(5)];
-   if(plain.length>4&&!shortcuts[c.model.slice(5)])hint.textContent="";
-   if(c.model==='menu_next')hint.textContent='下一步';
-   if(c.model==='menu_orders'&&(key==='home'||key==='ready'))hint.textContent='每日';
-   if(hint.textContent.length>3)hint.classList.add("long");
-   b.append(symbol);if(hint.textContent)b.append(hint);
-   b.setAttribute('aria-label',c.label);
-   b.onmouseenter=()=>{if(!touch())choose(i)};
-   b.onfocus=()=>{if(!touch())choose(i)};
-   b.onclick=()=>{if(touch()&&chosen!==i)choose(i);else{choose(i);act(i)}};
-   $('grid').append(b);
- }
- choose(key==='home'&&!state.claimed?2:page.slots[4]?4:Number(Object.keys(page.slots).find(n=>Number(n)<45)));
+function home(){trace=[];go(homeId(),false)}
+function back(){if(trace.length)go(trace.pop(),false);else home()}
+function tell(label,details=[]){
+  $('tip').replaceChildren(node('strong',label));
+  for(const text of details)$('tip').append(node('p',text));
 }
-for(const [id,p] of Object.entries(pages)){
- const o=document.createElement('option');o.value=id;
- o.textContent=names[id]||(id.startsWith('step_')?'目标 · ':'')+p.heading;$('pages').append(o)
+function focus(id){
+  state.route=(state.route===id?'':id);state.pin='';home();
+  tell(state.route?'首页已优先推荐'+pages[id].heading:'已恢复自由探索',['随时可以切换，其他路线仍然开放。']);
 }
-$('count').textContent=Object.keys(pages).length+' 个示例页面，可用下拉菜单跳转';
-for(const [where,entries] of [['tabs',tags],['scene',places]]){
- for(const [id,label] of Object.entries(entries)){
-  const b=document.createElement('button');b.textContent=label;b.dataset.key=id;b.onclick=()=>jump(id);$(where).append(b)
- }
+function stepForHome(){return state.pin||(state.route==='magic'?'step_glow':state.route==='industry'?'step_lamp':state.placed?'step_cross':'step_helper')}
+function perform(n){
+  const c=current.slots[n];if(!c)return;
+  const dest=current.to[n],m=c.model.slice(5);
+  if(!c.action){tell(c.label,c.detail);return}
+  if(m==='home'){home();return}
+  if(m==='tasks'&&(!state.claim||current.to[n]==='tasks')){go(state.claim?'ready_tasks':'tasks');return}
+  if(m==='back'){back();return}
+  if(m==='close'){home();return}
+  if(m==='focus_industry'||m==='focus_magic'){focus(m.slice(6));return}
+  if(m==='pin'){state.pin=key;home();return}
+  if((key==='tasks'||key==='ready_tasks')&&+n===20){go(stepForHome());return}
+  if(key==='start'&&+n===31){
+    if(state.claim){home();tell('已领取过开局材料',['领取标记保留，点击右上角可重新试玩。']);return}
+    state.claim=true;
+  }
+  if(key==='craft_first'&&+n===20){
+    if(state.placed){tell('这份小麦已经用于制作。');return}
+    state.placed=true;go('helper');tell('小麦小人已开工',['示例中已放到地上。进游戏时请手动放下，再拿指南针对准木桶右键。']);return
+  }
+  if(key==='helpers'&&m==='collect'||key==='stations'&&m==='collect'){go('stations');tell('已查看 48 格内的工位',['示例刚刚放下，还没有产出。']);return}
+  if(key==='recipes'&&state.claim&&!state.placed&&+n===19){go('ready_recipe');return}
+  if(key==='family_crop'&&state.claim&&!state.placed&&+n===10){go('craft_first');return}
+  if(dest){go(dest);return}
+  if(key==='plans'){
+    const details=c.label.replace('✓ ','');go('assembler');tell('选择的配方 · '+details,['生产只在游戏内进行。切换产品会关闭常备补灯。']);return
+  }
+  if(m==='layout'){state.grid=!state.grid;render();return}
+  const tip={
+    install:'游戏中会检查材料和目标，确认后才扣料。',confirm:'只有游戏内的背包会参与交付。',collect_one:'小人仓库尚未积满第一份。',inscribe:'游戏里会消耗 1 份发光浆果和 1 份紫水晶碎片。',storage:'游戏内会打开自己的木桶。',take:'收回后保留库存、等级和强化。',upgrade:'游戏内材料充足才会扣除，升级后重新计时。',pack_all:'示例会压出 2 个煤炭块和 2 个铁块，保留 1 份煤炭。',compact:'只转换这类材料的整组。',unpack:'拆开一块会得到 9 份材料。',refresh:'当前是离线存档快照。',buy:'游戏内会先检查摊位、价格和背包空间。'
+  }[m]||'进入服务器后可实际执行此操作。';
+  tell(c.label,[...c.detail,tip]);
 }
-$('enter').onclick=()=>act(chosen);$('home').onclick=()=>jump(home());$('back').onclick=()=>jump('back');
-$('pages').onchange=()=>{if($('pages').value==='home')state.claimed=false;jump($('pages').value)};
-$('reset').onclick=()=>{seen=[];state={claimed:false,focus:''};jump('home',false)};
-document.addEventListener('keydown',e=>{if(e.key==='Escape')jump('back')});draw();
-</script></html>
+function help(){
+  let part=key.startsWith('make_')?['怎么选强化','主轴让生产间隔缩短 25%，印记让容量翻倍。没有路线前置要求，缺组件可直接查做法。','回小人分类','minions']:
+    ['ward','fire','sigil','lantern','magic','wear','recipe_wand','focus_magic'].includes(key)?['只走魔法也能做','先做微光杖。标记一盏灯笼，带发光浆果和紫水晶碎片各一份，用指南针点灯。','去标记过的灯笼','lantern']:
+    ['industry','industrial_recipes','machine','assembler','line','products','plans','paper','gear','focus_industry'].includes(key)?['先锻一根主轴','蒸汽锤放煤和铁锭就能工作。主轴能做进阶小人、改装工具，也能连接装配机。','查看蒸汽锤配方','recipe_hammer']:
+    ['farm','crops','field','cross_honey','food','kitchen'].includes(key)?['从一株小麦开始','拿向日葵潜行右键成熟小麦，种下蜜香麦。成熟后空手右键收获，去空锅做餐包。','查看成熟麦田','field']:
+    ['adventure','wild','bosses','altar'].includes(key)?['第一次打首领','把雕刻南瓜放在干草捆上。指南针只检查祭坛，准备好后拿小麦潜行右键召唤。','去看召唤台','altar']:
+    key==='start'?['先腾出七格','每名玩家可领取一次开局材料。领取后直接打开小麦小人的制作页。','查看小麦小人','make_farmer']:
+    key==='craft_first'?['选木棍就够了','消耗 8 份小麦和 1 根木棍。成品放到地上，记得在上方留出一格。','预览小人木桶','helper']:
+    state.placed||key==='helper'?['等小人收第一批货','小麦小人初始每 5 分钟产一份。等候时可以去种田，或先规划自己的生产路线。','去看看农牧','farm']:
+    state.claim?['自己定下一步','进工业或魔法页点“优先发展”，首页就会跟着推荐。两条路线都有自己的装备。','查看任务','tasks']:
+    ['领材料，做第一个小人','点击“领取开局材料”，确认后选木棍制作。想先看看别的玩法，也可以直接选下面五个分类。','直接查看 42 种小人','minions'];
+  $('step').textContent=part[0];$('guide').textContent=part[1];$('forward').textContent=part[2]+'　→';$('forward').onclick=()=>go(part[3]);
+}
+function action(n,c){
+  let m=c.model.slice(5),route=m.startsWith('lane_'),b=node('button',null,'choice');
+  b.dataset.slot=n;b.title=c.detail.join('\n');
+  if(route||['starter','tasks'].includes(m)){
+    let type=m.slice(5);
+    if(route){
+      b.classList.add('lane');
+      b.style.setProperty('--icon',colors[type][0]);b.style.setProperty('--iconbg',colors[type][1]);
+    }else b.classList.add('primary');
+    let g=node('span',null,'glyph');g.append(icon(m));b.append(g);
+    let [label,desc]=c.label.split('  '),text=node('span');text.append(node('strong',label));if(desc)text.append(node('small',desc));b.append(text);
+  }else{
+    let label=c.label;
+    if(state.route&&m==='focus_'+state.route)label='✓ 已优先 · 取消';
+    if(m==='confirm'||m==='install'||m==='style_stick'&&key==='craft_first')b.classList.add('primary');
+    if(m.startsWith('focus_')||m==='pin')b.classList.add('gold');
+    if(m==='next'&&(key==='tasks'||key==='ready_tasks'))label='下一步 · '+pages[stepForHome()].heading;
+    b.append(node('span',label));
+  }
+  b.append(icon('arrow','arrow'));b.onclick=()=>perform(n);return b;
+}
+function tile(n,c){
+  if(!c)return node('div',null,'cell');
+  let blank=c.model==='menu_blank',b=node('button',null,'cell filled'+(c.action?' isaction':'')+(blank?' blank':''));
+  b.dataset.slot=n;b.title=[c.label,...c.detail].join('\n');b.setAttribute('aria-label',c.label);
+  let m=c.model.slice(5);
+  let desc=c.label.replace(' × 1','').replace(/^工作台 · /,'').replace(/^① |^② |^③ |^④ /,'');
+  if(m==='portable')desc='随身工作台';
+  if(m==='recipes'&&desc.includes('在工作台'))desc='照图摆放';
+  if(m==='recipe_wand'&&desc.includes('查看'))desc='微光杖';
+  if(m==='products')desc='查产品';
+  if(m==='stock')desc='红石块';
+  if(m==='steam')desc='同高相邻';
+  if(m==='next_page')desc='下一页';
+  if(m==='ward')desc='营火';
+  if(m==='blank'&&c.label.includes('间隔'))desc='间隔';
+  if(desc.length>7)desc=desc.slice(0,6)+'…';
+  if(!blank)b.append(icon(m==='mark'||m==='ward'?'torch':m==='home'?'home':m==='back'?'back':m==='refresh'?'reset':m==='close'?'arrow':'box'));
+  b.append(node('span',desc));
+  function select(){
+    for(const t of $('grid').querySelectorAll('.selected'))t.classList.remove('selected');
+    b.classList.add('selected');tell(c.label,c.detail);
+  }
+  b.onfocus=select;b.onmouseenter=select;
+  b.onclick=()=>{if(!c.action){select();return}perform(n)};
+  return b;
+}
+function render(){
+  current=pages[key];$('scene').value=key;$('title').textContent=current.heading;
+  const isHome=homeKeys.includes(key),grid=state.grid||current.diagram;
+  $('back').disabled=!trace.length&&isHome;$('home').disabled=isHome;
+  $('mode').textContent=current.diagram?'格子示意图':grid?'精简格子面板':'原版文字面板';
+  for(const id of ['lines','choices','grid','tip'])$(id).replaceChildren();
+  let lines=current.lines;
+  if((isHome&&(state.pin||state.claim)||key==='tasks'||key==='ready_tasks')&&pages[stepForHome()]){
+    let step=pages[stepForHome()];lines=[(isHome?'下一步 · ':'推荐 · ')+step.heading,[step.slots[20].detail[0],step.slots[22].detail[0]].join('，')];
+  }
+  $('lines').className=key==='start'?'start':'';
+  if(!grid){
+    for(const line of lines)$('lines').append(node('p',line));
+    let buttons=Object.entries(current.slots).filter(([n,c])=>c.action&&!['menu_home','menu_back','menu_close'].includes(c.model));
+    $('choices').style.setProperty('--cols',current.columns);$('choices').className=current.columns===3?'dense':'';
+    for(const [n,c] of buttons)$('choices').append(action(n,c));
+    if(!buttons.length)$('choices').append(Object.assign(node('button','返回上一级','choice'),{onclick:back}));
+  }else{
+    for(let n=0;n<54;n++)$('grid').append(tile(n,current.slots[n]));
+    let t=current.slots[25]&&key.includes('recipe')?current.slots[25]:current.slots[4]||current.slots[22];
+    if(t)tell(t.label,t.detail);
+  }
+  help();
+}
+for(const [id,label] of Object.entries({helper:'小人木桶',assembler:'装配机',field:'成熟麦田',kitchen:'空炼药锅',lantern:'标记灯笼',altar:'召唤台'})){
+  let b=node('button',label);b.onclick=()=>go(id);$('shortcuts').append(b);
+}
+$('home').onclick=home;$('back').onclick=back;$('reset').onclick=()=>{state={};home()};
+$('scene').onchange=e=>{let id=e.target.value;if(id==='home'){state={};home();return}
+  if(id.startsWith('focus_')){state.route=id.slice(6);state.claim=true}
+  if(id==='craft_first'||id==='ready'){state.claim=true;state.placed=false;state.route='';state.pin=''}
+  go(id);
+};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&e.target.tagName!=='SELECT')back()});
+render();
+</script></body></html>

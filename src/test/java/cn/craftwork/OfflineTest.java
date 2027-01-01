@@ -226,10 +226,10 @@ public class OfflineTest {
         assertEquals(1,guides(who).size());assertTrue(who.getInventory().all(Material.WRITTEN_BOOK).isEmpty());
         use(who,null,guides(who).getFirst(),false);
         assertEquals(54,top(who).getSize());
-        assertTrue(displayed(who).contains("下一步 · 让小人开工"));
+        assertTrue(displayed(who).contains("小人  制作"));assertEquals(6,Arrays.stream(top(who).getContents()).filter(i->i!=null&&!i.getType().isAir()&&i.getType()!=Material.CYAN_STAINED_GLASS_PANE&&i.getType()!=Material.BARRIER).count());
         assertTrue(displayed(who).contains("领取开局材料"));
-        assertEquals(22,guide.paths.steps().size());
-        click(who,2);assertTrue(displayed(who).contains("确认领取"));
+        assertEquals(29,guide.paths.steps().size());
+        click(who,4);assertTrue(displayed(who).contains("确认领取"));
         press(who,31,ClickType.LEFT);press(who,31,ClickType.LEFT);ticks(1);
         assertTrue(guide.orders.started(who));assertFalse(guide.orders.start(who));
         assertTrue(who.getInventory().contains(Material.WHEAT,8));assertFalse(who.getInventory().contains(Material.WHEAT,9));
@@ -271,7 +271,7 @@ public class OfflineTest {
         assertTrue(plain.isSimilar(who.getInventory().getItem(2)));
         assertEquals(1,who.getInventory().all(Material.WRITTEN_BOOK).size());
         use(who,null,tag(Material.WRITTEN_BOOK,"guide",1,"旧版",List.of()),false);
-        assertTrue(displayed(who).contains("下一步"));ticks(2);
+        assertTrue(displayed(who).contains("领取开局材料"));ticks(2);
         assertEquals(1,guides(who).size());
     }
     @Test @Order(35) void onlyWorkshopCompassesAreKeptOnDeathAndKeepInventoryIsRespected(){
@@ -322,16 +322,16 @@ public class OfflineTest {
         who.performCommand("wf compass");ticks(41);assertEquals(1,guides(who).size());
     }
     @Test @Order(39) void allRecipeButtonsAndBreedingDetailOpen(){
-        var who=server.addPlayer("PanelReader");ticks(2);who.performCommand("wf");
-        for(int slot=28;slot<=34;slot++){
+        var who=server.addPlayer("PanelReader");ticks(2);who.performCommand("wf recipes");
+        for(int slot=19;slot<=25;slot++){
             assertNotNull(top(who).getItem(slot));click(who,slot);
             assertTrue(displayed(who).contains("左图摆放"));click(who,45);
         }
-        click(who,39);
+        who.performCommand("wf crops");
         for(int slot:new int[]{11,13,15,29,31,33}){
             click(who,slot);assertTrue(displayed(who).contains("炼药锅"));click(who,45);
         }
-        who.performCommand("wf magic");click(who,31);
+        who.performCommand("wf magic");click(who,23);
         assertEquals(Material.CAMPFIRE,top(who).getItem(22).getType());
         assertEquals(4,top(who).all(Material.LANTERN).size());
     }
@@ -366,7 +366,7 @@ public class OfflineTest {
         Path config=w.getDataFolder().toPath().resolve("config.yml");
         String original=Files.readString(config);
         var reader=server.addPlayer("OldVolume");ticks(2);
-        var live=w.cfg;reader.performCommand("wf industry");var before=displayed(reader);var keys=Set.copyOf(w.active);
+        var live=w.cfg;reader.performCommand("wf industry");click(reader,19);var before=displayed(reader);var keys=Set.copyOf(w.active);
         try{
             for(String bad:List.of("[]","[COAL]","[CHARCOAL]","[AIR]","IRON_INGOT","[NOT_A_MATERIAL]","[1, IRON_INGOT]","[STICK, STICK, STICK, STICK, STICK]")){
                 Files.writeString(config,original.replace("hammer: [IRON_INGOT]","hammer: "+bad));
@@ -430,7 +430,7 @@ public class OfflineTest {
     }
     @Test @Order(51) void goalsArePersonalTrackableAndRewardedOnlyOnce(){
         var who=server.addPlayer("Explorer");ticks(2);
-        who.performCommand("wf magic");click(who,20);click(who,31);
+        who.performCommand("wf magic");click(who,40);click(who,20);click(who,31);
         assertEquals("glow",guide.paths.next(who).id());
         use(who,null,make("wand"),false);assertTrue(w.done(who,"glow"));
         assertNotEquals("glow",guide.paths.next(who).id());
@@ -525,11 +525,11 @@ public class OfflineTest {
         var pm=server.getPluginManager();pm.disablePlugin(magic);
         assertTrue(w.on("farm"));assertFalse(w.on("magic"));assertEquals(6,active());
         assertNull(server.getRecipe(key("wand")));who.performCommand("wf");
-        assertFalse(displayed(who).contains("微光灯路"));
+        assertFalse(displayed(who).contains("魔法  灯阵"));
         pm.disablePlugin(industry);assertEquals(0,active());assertTrue(w.sites().isEmpty());
         var breaking=new BlockBreakEvent(b,friend);pm.callEvent(breaking);assertTrue(breaking.isCancelled());
         assertTrue(inv(b).contains(Material.GOLD_INGOT));who.performCommand("wf");
-        assertFalse(displayed(who).contains("收取附近产出"));
+        assertFalse(displayed(who).contains("小人  制作"));
         pm.disablePlugin(guide);assertTrue(w.panel().isEmpty());
         assertTrue(who.performCommand("wf farm"));assertTrue(who.performCommand("wf status"));
         assertFalse(use(who,null,make("wand"),false).useItemInHand()==org.bukkit.event.Event.Result.ALLOW);
@@ -561,4 +561,77 @@ public class OfflineTest {
             assertNull(mob.customName());mob.remove();
         }finally{Files.writeString(path,old);w.applyConfig();}
     }
+
+    private static void singleRoute(boolean tech)throws Exception{
+        String route=tech?"industry":"magic",other=tech?"magic":"industry";
+        var config=w.getDataFolder().toPath().resolve("config.yml");var original=Files.readString(config);
+        var who=server.addPlayer(tech?"Mechanic":"Stargazer");ticks(2);
+        try{
+            Files.writeString(config,original.replace("  "+other+": true","  "+other+": false"));reload();
+            assertTrue(w.on(route));assertFalse(w.on(other));assertTrue(w.on("helpers"));
+            assertTrue(guide.paths.lane(other).isEmpty());
+            assertEquals(tech,w.recipeOn("hammer"));assertEquals(!tech,w.recipeOn("wand"));
+            who.performCommand("wf "+route);click(who,31);
+            assertEquals(route,guide.paths.route(who));assertEquals(route,guide.paths.next(who).lane());
+            assertTrue(label(top(who).getItem(4)).contains("任务"));click(who,4);
+            assertTrue(label(top(who).getItem(4)).contains("领取开局材料"));assertFalse(guide.orders.started(who));
+            var b=world.getBlockAt(tech?623:633,70,631);b.getChunk().load();
+            who.teleport(b.getLocation().clone().add(1,0,0));who.setGameMode(GameMode.SURVIVAL);
+            var bag=who.getInventory();bag.clear();
+            if(tech)IndustryCases.shafts(who,b);
+            else MagicCases.sigils(who,b);
+            String component=tech?"shaft":"sigil";
+            int chosen=tech?22:24,missing=tech?24:22;
+            assertEquals(2,Backpack.tagged(component,1).have(who));
+            bag.addItem(ItemStack.of(Material.GUNPOWDER,4));
+            who.performCommand("wf minions");click(who,23);click(who,15);
+            assertNull(top(who).getItem(20));assertNull(top(who).getItem(missing));
+            assertTrue(label(top(who).getItem(chosen)).contains("制作"));
+            click(who,chosen);
+            var minion=find(who,"helper_gunpowder");
+            assertEquals(tech?Helpers.Style.GEAR:Helpers.Style.RUNE,Helpers.style(minion));
+            assertTrue(w.done(who,"enhance"));assertEquals(0,Backpack.vanilla(Material.GUNPOWDER,1).have(who));
+            var site=b.getRelative(2,0,1);
+            assertFalse(place(who,site,Material.BARREL,minion).isCancelled());
+            assertEquals(1,Backpack.tagged(component,1).have(who));
+            bag.setItemInOffHand(ItemStack.of(tech?Material.IRON_PICKAXE:Material.IRON_BOOTS));
+            who.performCommand("wf "+route);click(who,tech?23:25);click(who,tech?20:24);click(who,22);
+            assertTrue((tech?Equipment.Mod.DRILL:Equipment.Mod.PACE).installed(bag.getItemInOffHand()));
+            assertTrue(w.done(who,tech?"tool":"wear"));assertEquals(0,Backpack.tagged(component,1).have(who));
+            assertFalse(w.done(who,tech?"inscribe":"forge"));
+            // Simulate the remaining completed goals only for checking milestone availability.
+            for(var goal:guide.paths.steps())if(!goal.id().equals("trade"))w.achieve(who,goal.id());
+            assertEquals(22,guide.paths.completed(who));assertTrue(guide.orders.award(who,Orders.PRIZES.getLast()));
+            assertTrue(bag.contains(Material.NAME_TAG,2));assertFalse(guide.orders.award(who,Orders.PRIZES.getLast()));
+        }finally{Files.writeString(config,original);reload();}
+    }
+    @Test @Order(67) void noMagicNeededToForgeMakeAndEquip()throws Exception{singleRoute(true);}
+    @Test @Order(68) void noIndustryNeededToInscribeMakeAndEquip()throws Exception{singleRoute(false);}
+    @Test @Order(69) void switchPriorityDoesNotLockTheOtherRoute(){
+        var who=server.addPlayer("SwitchPlayer");ticks(2);who.performCommand("wf start");click(who,31);
+        who.performCommand("wf industry");click(who,31);assertEquals("industry",guide.paths.route(who));
+        for(var goal:guide.paths.lane("industry")){
+            assertEquals("industry",guide.paths.next(who).lane());w.achieve(who,goal.id());
+        }
+        assertFalse(Set.of("industry","magic").contains(guide.paths.next(who).lane()));
+        who.performCommand("wf magic");click(who,31);assertEquals("magic",guide.paths.next(who).lane());
+        assertTrue(w.done(who,"forge"));who.performCommand("wf magic");click(who,31);assertEquals("",guide.paths.route(who));
+    }
+    @Test @Order(70) void allHelpersCanBeCraftedFromTheirDisplayedMenus(){GuideCases.everyHelper();}
+    @Test @Order(71) void allProfilesKeepItemsTicksAndOwnership(@org.junit.jupiter.api.io.TempDir Path dir)throws Exception{IndustryCases.helperProfiles(dir);}
+    @Test @Order(72) void taggedSuppliesAndInsufficientSpaceAreNeverDebited(){GuideCases.materials();}
+    @Test @Order(73) void nearbyConversionRetainsProgressAndIsPermanent(){IndustryCases.install();}
+    @Test @Order(74) void ordinaryPackingRoundTripForFourteenPairs(){GuideCases.packing();}
+    @Test @Order(75) void allVanillaProductsConsumeExactlyOneCycle(){IndustryCases.supplies();}
+    @Test @Order(76) void partialOutputSpaceAndMissingInputsPreserveFuel(){IndustryCases.atomic();}
+    @Test @Order(77) void livePlansDropTheLampTargetAndPersist(@org.junit.jupiter.api.io.TempDir Path dir)throws Exception{IndustryCases.plans(dir);}
+    @Test @Order(78) void onlyAMarkedNearbyLampAcceptsOrdinaryCrystals(){MagicCases.lamp();}
+    @Test @Order(79) void gearKeepsDurabilityNameAndEnchantsAndRejectsStaleConfirmation(){GuideCases.equipment();}
+    @Test @Order(80) void nightSightAndTravelDoNotReplaceStrongerEffects(){MagicCases.effects();}
+    @Test @Order(81) void miningAndForestryAreBoundedAndProtectBuildings(){IndustryCases.tools();}
+    @Test @Order(82) void replantReservesOnlyOneSeedAndRespectsSneaking(){FarmCases.replant();}
+    @Test @Order(83) void cancelledAndSpecialCropsNeverPayForAReplant(){FarmCases.skipReplant();}
+    @Test @Order(84) void pageActionsArePersonalSingleUseAndDiscardedAfterClosing(){GuideCases.pages();}
+    @Test @Order(85) void starterToFirstHelperFromJustThreeChoices(){GuideCases.startHere();}
+    @Test @Order(86) void allJobsHaveRealOutputsAndLimits(){IndustryCases.allProducts();}
 }

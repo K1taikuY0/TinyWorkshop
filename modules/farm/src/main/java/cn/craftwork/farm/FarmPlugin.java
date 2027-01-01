@@ -12,7 +12,7 @@ public class FarmPlugin extends WorkshopModule {
     public Set<String> features(){return Set.of("farm","animals");}
     protected void start(){
         farm=new Farm(core);cooking=new Cooking(core);
-        listen(farm);listen(cooking);
+        listen(farm);listen(cooking);listen(new Replant(this,core));
     }
     protected void pulse(long tick){cooking.tick();}
     protected boolean inspect(Player p,Block b){return new FieldPanels(core).open(p,b);}

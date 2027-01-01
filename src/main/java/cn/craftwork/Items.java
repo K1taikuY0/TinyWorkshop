@@ -29,7 +29,24 @@ public final class Items {
         return i!=null&&i.getType()==m&&(!i.hasItemMeta()||i.isSimilar(ItemStack.of(m)));
     }
     public static String name(String id){
+        var job=Helpers.job(id);
+        if(job!=null)return job.title();
+        try{
+            if(id.length()>0&&Character.isUpperCase(id.charAt(0))){
+                var vanilla=Helpers.byMaterial(Material.valueOf(id));
+                if(vanilla!=null)return vanilla.label();
+            }
+        }catch(IllegalArgumentException ignored){}
         return switch(id){
+            case "sigil"->"微光印记";
+            case "DIAMOND"->"钻石";case "HAY_BLOCK"->"干草捆";case "COAL_BLOCK"->"煤炭块";
+            case "IRON_BLOCK"->"铁块";case "GOLD_BLOCK"->"金块";case "RAW_IRON_BLOCK"->"粗铁块";
+            case "RAW_COPPER_BLOCK"->"粗铜块";case "RAW_GOLD_BLOCK"->"粗金块";case "COPPER_BLOCK"->"铜块";
+            case "LAPIS_BLOCK"->"青金石块";case "EMERALD_BLOCK"->"绿宝石块";case "DIAMOND_BLOCK"->"钻石块";
+            case "BONE_BLOCK"->"骨块";case "SLIME_BLOCK"->"黏液块";case "HONEYCOMB_BLOCK"->"蜜脾块";
+            case "FLINT"->"燧石";case "PAPER"->"纸";case "FIREWORK_ROCKET"->"烟花火箭";case "CHEST"->"箱子";case "GLASS_BOTTLE"->"玻璃瓶";
+            case "LANTERN"->"灯笼";case "CAMPFIRE"->"营火";case "BELL"->"钟";case "PRISMARINE"->"海晶石";
+            case "AMETHYST_BLOCK"->"紫水晶块";
             case "farmer"->"小麦小人"; case "miner"->"铁矿小人";case "hammer"->"蒸汽锤";
             case "assembler"->"装配机";case "shaft"->"机械主轴";case "lamp"->"铜矿灯";
             case "wand"->"微光杖";case "stall"->"小摊";case "crown"->"瓜王冠";case "magnet"->"磁铁矿";
@@ -65,7 +82,12 @@ public final class Items {
     }
     public static ItemStack make(String id){return make(id,1);}
     public static ItemStack make(String id,int amount){
+        if(Helpers.helper(id)){
+            var it=Helpers.item(Helpers.job(id),Helpers.Style.BASIC);
+            it.setAmount(amount);return it;
+        }
         Material m=Crafting.isStation(id)?Material.BARREL:switch(id){
+            case "sigil"->Material.AMETHYST_SHARD;
             case "lamp"->Material.LANTERN;case "wand"->Material.BLAZE_ROD;case "magnet"->Material.FLINT;
             case "ember"->Material.BLAZE_POWDER;case "shell"->Material.NAUTILUS_SHELL;
             case "shaft"->Material.IRON_BARS;case "crown"->Material.CARVED_PUMPKIN;
@@ -76,6 +98,7 @@ public final class Items {
             case "miner"->"放下开始产粗铁 · 空手收货 · 潜行空手收回";
             case "hammer"->"煤或木炭供汽 · /wf industry 查当前加工原料";
             case "assembler"->"蒸汽锤—主轴—装配机 · /wf industry 查原料";
+            case "sigil"->"微光路线 · 可做进阶小人、守夜头盔和风行靴";
             case "lamp"->"可直接挂起，微光杖能点亮归途";
             case "shaft"->"水平直线连接蒸汽锤与装配机";
             case "wand"->"右键方块获得夜视 · 点灯笼标记归途";
@@ -96,7 +119,8 @@ public final class Items {
         return tag(Material.WHEAT_SEEDS,"seed_"+crop.id(),n,name(crop.kind())+"种子",lore);
     }
     public static ItemStack produce(String kind,int n){
-        if(kind.equals("iron"))return ItemStack.of(Material.RAW_IRON,n);
+        var job=Helpers.byProduct(kind);
+        if(job!=null)return ItemStack.of(job.output(),n);
         if(kind.equals("wheat"))return ItemStack.of(Material.WHEAT,n);
         Material type=switch(kind){
             case "tide","leaf","firefly"->Material.DRIED_KELP;
