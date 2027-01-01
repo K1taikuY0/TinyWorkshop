@@ -1,0 +1,15 @@
+name: TinyWorkshop
+main: cn.craftwork.Workshop
+version: '0.1.0'
+api-version: '26.3'
+description: 轻工坊 · 朋友服玩法原型
+commands:
+  workshop:
+    aliases: [wf]
+    description: 轻工坊玩法和配方
+    usage: /wf
+permissions:
+  tinyworkshop.manage:
+    default: op
+    description: 重载配置、领取试用材料、管理无主工位
+

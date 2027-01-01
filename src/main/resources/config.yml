@@ -1,0 +1,79 @@
+# 修改后执行 /wf reload。重载失败保留上一版。关闭玩法后仍可收回已有的小人。
+enabled:
+  farm: true
+  helpers: true
+  industry: true
+  magic: true
+  boss: true
+  animals: true
+  trade: true
+  mining: true
+  gates: true
+
+# 留空表示所有世界。建议首次安装仅写一个独立的测试世界名，如 [trial]。
+worlds: []
+show-join-tip: true
+
+# 普通铁矿实际掉落粗铁时，额外掉落磁铁矿的概率。层高含两端。
+mining:
+  min-y: -8
+  max-y: 40
+  chance-percent: 25
+
+helpers:
+  limit: 3
+  wheat-seconds: 300
+  iron-seconds: 900
+  capacity: 64
+  upgrade-cost: 16
+  max-level: 5
+
+industry:
+  cycle-seconds: 8
+  default-stock: 8
+  coal-uses: 8
+
+magic:
+  light-seconds: 30
+  cooldown-seconds: 3
+
+boss:
+  health: 60
+  damage: 4
+  cooldown-seconds: 90
+  timeout-seconds: 150
+
+# 农田亲本 + 手中材料。手中可以用原版材料名或本插件的收获物。
+# 固定成品及其效果由程序定义，材料、路线、工作台配方都能换。
+crosses:
+  honey: wheat+SUNFLOWER
+  glow: honey+GLOW_BERRIES
+  tide: wheat+KELP
+  leaf: tide+LILY_PAD
+  buoy: glow+leaf
+  firefly: leaf+glow
+
+# 工作台，空格表示空位。每种图案独立指定原料，材料名用大写英文。
+recipes:
+  farmer:
+    shape: ['WWW', 'WSW', 'WWW']
+    keys: {W: WHEAT, S: STICK}
+  miner:
+    shape: ['III', 'ISI', 'III']
+    keys: {I: RAW_IRON, S: STICK}
+  wand:
+    shape: ['G', 'S']
+    keys: {G: GLOW_BERRIES, S: STICK}
+  lamp:
+    shape: ['C', 'T']
+    keys: {C: COPPER_INGOT, T: TORCH}
+  hammer:
+    shape: [' I ', 'CBC', ' I ']
+    keys: {I: IRON_INGOT, B: BARREL, C: COPPER_INGOT}
+  assembler:
+    shape: [' C ', 'IBI', ' C ']
+    keys: {I: IRON_INGOT, B: BARREL, C: COPPER_INGOT}
+  stall:
+    shape: ['E', 'B']
+    keys: {E: EMERALD, B: BARREL}
+

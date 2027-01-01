@@ -1,0 +1,159 @@
+package cn.craftwork;
+
+import java.util.*;
+import java.util.concurrent.ThreadLocalRandom;
+import org.bukkit.*;
+import org.bukkit.block.Block;
+import org.bukkit.block.data.Ageable;
+import org.bukkit.entity.*;
+import org.bukkit.event.*;
+import org.bukkit.event.block.*;
+import org.bukkit.event.entity.*;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.inventory.*;
+import org.bukkit.persistence.*;
+import static cn.craftwork.Items.*;
+
+final class Farm implements Listener {
+    final Workshop plugin;
+    Farm(Workshop w){plugin=w;}
+    boolean on(Block b){return plugin.cfg.on("farm")&&plugin.cfg.in(b.getWorld());}
+    static Core.Crop read(Block b){
+        var s=b.getChunk().getPersistentDataContainer().get(at("plant",b),PersistentDataType.STRING);
+        return s==null?new Core.Crop("wheat",""):Core.Crop.parse(s);
+    }
+    static void set(Block b,Core.Crop crop){
+        var store=b.getChunk().getPersistentDataContainer();
+        if(crop==null)store.remove(at("plant",b));
+        else store.set(at("plant",b),PersistentDataType.STRING,crop.id());
+    }
+    static boolean ripe(Block b){return b.getBlockData() instanceof Ageable a&&a.getAge()==a.getMaximumAge();}
+    static void reset(Block b){
+        Ageable a=(Ageable)b.getBlockData();
+        a.setAge(0);b.setBlockData(a,false);
+    }
+    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
+    public void plant(BlockPlaceEvent e){
+        Block b=e.getBlockPlaced();
+        if(!e.canBuild()||b.getType()!=Material.WHEAT)return;
+        String id=id(e.getItemInHand());
+        set(b,id.startsWith("seed_")?Core.Crop.parse(id.substring(5)):null);
+    }
+    @EventHandler(ignoreCancelled=true)
+    public void grow(BlockGrowEvent e){
+        Block b=e.getBlock();
+        if(b.getType()!=Material.WHEAT||!on(b)||!read(b).has("速生"))return;
+        if(e.getNewState().getBlockData() instanceof Ageable a){
+            a.setAge(Math.min(a.getMaximumAge(),a.getAge()+1));e.getNewState().setBlockData(a);
+        }
+    }
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
+    public void harvest(BlockBreakEvent e){
+        var b=e.getBlock();
+        if(b.getType()!=Material.WHEAT)return;
+        var crop=read(b);
+        if(crop.id().equals("wheat"))return;
+        boolean mature=ripe(b);
+        e.setDropItems(false);
+        var p=e.getPlayer();
+        // Confirm that the break actually took place before paying out.
+        Bukkit.getScheduler().runTask(plugin,()->{
+            if(!b.getWorld().isChunkLoaded(b.getX()>>4,b.getZ()>>4)||b.getType()==Material.WHEAT)return;
+            set(b,null);
+            if(p.getGameMode()==GameMode.CREATIVE)return;
+            List<ItemStack> drops=new ArrayList<>();
+            drops.add(seed(crop,1));
+            if(mature)drops.addAll(rewards(p,crop));
+            for(var item:drops)b.getWorld().dropItemNaturally(b.getLocation().clone().add(.5,.2,.5),item);
+        });
+    }
+    static List<ItemStack> rewards(Player p,Core.Crop crop) {
+        List<ItemStack> result=new ArrayList<>();
+        int count=crop.has("丰产")?2:1;
+        if(crop.has("巨大")&&ThreadLocalRandom.current().nextInt(4)==0)count+=2;
+        result.add(produce(crop.kind(),count));
+        var data=p.getPersistentDataContainer();
+        var key=key("grown_"+crop.kind());
+        if(!data.has(key)){
+            data.set(key,PersistentDataType.BYTE,(byte)1);
+            result.add(seed(crop,1));
+            msg(p,"第一次收获"+name(crop.kind())+"，多留一粒给朋友。小麦小人也学会了。");
+        }
+        return result;
+    }
+    boolean click(Player p,Block b,ItemStack hand){
+        if(!on(b))return false;
+        String id=id(hand);
+        if(b.getType()==Material.CAULDRON && id.startsWith("crop_")){
+            String kind=id.substring(5);
+            spend(p,1);give(p,meal(kind));tip(p,name("meal_"+kind)+" · "+effect(kind));return true;
+        }
+        if(b.getType()!=Material.WHEAT)return false;
+        Core.Crop base=read(b);
+        boolean special=!base.id().equals("wheat");
+        if(hand.getType().isAir()&&special){
+            if(!ripe(b)){tip(p,name(base.kind())+" · "+base.traits()+" · 还在生长");return true;}
+            reset(b);
+            for(var item:rewards(p,base)) give(p,item);
+            if(p.getPersistentDataContainer().has(TROPHY))Workshop.sparkle(p);
+            tip(p,"已收获 "+name(base.kind())+" · 自动留种");
+            return true;
+        }
+        if(!p.isSneaking()||hand.getType().isAir())return false;
+        Core.Crop pollen=null;
+        if(id.startsWith("seed_"))pollen=Core.Crop.parse(id.substring(5));
+        else if(plain(hand,Material.WHEAT_SEEDS))pollen=new Core.Crop("wheat","");
+        String ingredient=id.startsWith("crop_")?id.substring(5):hand.getType().name();
+        boolean same=pollen!=null&&pollen.kind().equals(base.kind());
+        boolean candidate=pollen!=null||id.startsWith("crop_")||plugin.cfg.cross().keySet().stream().anyMatch(a->a.endsWith("+"+ingredient));
+        if(!candidate)return false;
+        if(!ripe(b)){tip(p,"等"+name(base.kind())+"成熟再试 · 材料保留");return true;}
+        String result=same?base.kind():plugin.cfg.cross().get(base.kind()+"+"+ingredient);
+        if(result==null || (!same&&!id.startsWith("crop_")&&!plain(hand,hand.getType()))){
+            String hint=plugin.cfg.cross().keySet().stream().filter(a->a.startsWith(base.kind()+"+"))
+                .map(a->name(a.substring(a.indexOf('+')+1))).findFirst().orElse("同品种的种子");
+            tip(p,"没有配成 · 不消耗材料 · 可以试试"+hint);return true;
+        }
+        var child=base.cross(result,pollen,ThreadLocalRandom.current().nextInt(Core.TRAITS.size()));
+        reset(b);spend(p,1);give(p,seed(child,1));
+        msg(p,name(base.kind())+" → "+name(result)+"种子 · "+child.traits()+"。种到耕地，成熟后空手右键采收。");
+        return true;
+    }
+
+    static String talent(LivingEntity a) {
+        return a.getPersistentDataContainer().getOrDefault(TRAIT,PersistentDataType.STRING,
+            (a.getUniqueId().hashCode()&1)==0?"寻菌":"随铃");
+    }
+    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
+    public void breed(EntityBreedEvent e){
+        if(!plugin.cfg.on("animals")||!plugin.cfg.in(e.getEntity().getWorld())||!(e.getEntity() instanceof Pig pig))return;
+        String both=talent(e.getMother())+talent(e.getFather());
+        String skills=both.contains("寻菌")&&both.contains("随铃")?"寻菌、随铃":talent(e.getMother());
+        pig.getPersistentDataContainer().set(TRAIT,PersistentDataType.STRING,skills);
+        if(e.getBreeder() instanceof Player p)msg(p,"小猪继承了"+skills+"，拿铃铛右键它试试。");
+    }
+    @EventHandler(priority=EventPriority.HIGH,ignoreCancelled=true)
+    public void pig(PlayerInteractEntityEvent e) {
+        Player p=e.getPlayer();
+        if(!plugin.cfg.on("animals")||!plugin.cfg.in(p.getWorld())||!(e.getRightClicked() instanceof Pig pig)
+            ||e.getHand()!=EquipmentSlot.HAND||p.getInventory().getItemInMainHand().getType()!=Material.BELL)return;
+        e.setCancelled(true);
+        String t=talent(pig);
+        String hint="";
+        if(t.contains("寻菌")){
+            Block pos=pig.getLocation().getBlock();
+            outer:for(int r=0;r<=7;r++)for(int x=-r;x<=r;x++)for(int z=-r;z<=r;z++){
+                if(Math.max(Math.abs(x),Math.abs(z))!=r||!pos.getWorld().isChunkLoaded((pos.getX()+x)>>4,(pos.getZ()+z)>>4))continue;
+                for(int y=-2;y<=2;y++){
+                    Block b=pos.getRelative(x,y,z);
+                    if(b.getType()==Material.RED_MUSHROOM||b.getType()==Material.BROWN_MUSHROOM){
+                        hint=" · 蘑菇在 "+b.getX()+" "+b.getY()+" "+b.getZ();break outer;
+                    }
+                }
+            }
+            if(hint.isEmpty())hint=" · 附近没找到蘑菇";
+        }
+        if(t.contains("随铃"))pig.getPathfinder().moveTo(p,1.1);
+        tip(p,"小猪 · "+t+hint);
+    }
+}
