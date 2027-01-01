@@ -62,9 +62,8 @@ final class GuidePages {
             "再拿灯右键取消常备。","区块加载时机器才运转。");
     }
     private void farm(){
-        var first=c.cross().entrySet().stream().filter(e->e.getKey().startsWith("wheat+")&&
-            !Core.CROPS.contains(e.getKey().substring(6))).findFirst().orElseThrow();
-        String mat=first.getKey().substring(6),kind=first.getValue();
+        var first=c.breeding().first();
+        String mat=first.hand(),kind=first.result();
         page("第一次杂交",
             "1  留一株成熟的小麦。","","2  主手拿"+name(mat)+"，","按住潜行键（Shift），","右键这株小麦。","",
             "3  得到"+name(kind)+"种子。","种到另一块耕地上。","","成熟后空手右键收获。","下一页学做"+name("meal_"+kind)+"。");
@@ -72,13 +71,12 @@ final class GuidePages {
             "第一次收获会多给种子。"));
         if(c.on("helpers"))steps.addAll(List.of("把小麦小人的库存收空，","再拿新种子右键它，","以后就能帮你种。",""));
         steps.add("翻页看看其他组合。");page("把收成做成料理",steps);
-        var pairs=new ArrayList<>(c.cross().entrySet());
+        var pairs=c.breeding().routes();
         for(int i=0;i<pairs.size();i+=3){
             var lines=new ArrayList<>(List.of("左边留在田里等成熟。","手拿右边的材料，","潜行右键左边的作物。",""));
             for(var e:pairs.subList(i,Math.min(i+3,pairs.size()))){
-                String[] pair=e.getKey().split("\\+");
-                lines.add(name(pair[0])+" ＋ "+name(pair[1]));
-                lines.add("   得到"+name(e.getValue())+"种子");
+                lines.add(name(e.field())+" ＋ "+name(e.hand()));
+                lines.add("   得到"+name(e.result())+"种子");
             }
             lines.add("");lines.add("/wf farm 查全部");
             page(i==0?"杂交配对 · 上":"杂交配对 · 下",lines);

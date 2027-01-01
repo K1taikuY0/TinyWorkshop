@@ -1,4 +1,6 @@
 package cn.craftwork;
+import cn.craftwork.rules.Breeding;
+import cn.craftwork.rules.Production;
 
 import org.junit.jupiter.api.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -75,7 +77,7 @@ class OfflineTest {
             assertEquals(key.getKey(),id(recipe.getResult()));
             assertTrue(recipe.getIngredientMap().values().stream().anyMatch(Objects::nonNull));
         }
-        assertEquals(6,w.cfg.cross().size());
+        assertEquals(6,w.cfg.breeding().routes().size());
         assertEquals(3,w.cfg.limit());
     }
     @Test @Order(2) void guideKitPermissionsBooks(){
@@ -114,28 +116,28 @@ class OfflineTest {
         assertTrue(Farm.ripe(b));assertTrue(p.getInventory().all(Material.WHEAT_SEEDS).isEmpty());
     }
     @Test @Order(5) void allConfiguredCrossesWithDirection(){
-        for(var entry:w.cfg.cross().entrySet()){
-            var pair=entry.getKey().split("\\+");
+        for(var entry:w.cfg.breeding().routes()){
+            String[] pair={entry.field(),entry.hand()};
             Block b=site();b.setType(Material.WHEAT,false);grow(b);
-            Farm.set(b,new Core.Crop(pair[0],""));
-            var mat=Core.CROPS.contains(pair[1])?produce(pair[1],1):ItemStack.of(Material.valueOf(pair[1]));
+            Farm.set(b,new Breeding.Crop(pair[0],""));
+            var mat=Breeding.CROPS.contains(pair[1])?produce(pair[1],1):ItemStack.of(Material.valueOf(pair[1]));
             p.getInventory().clear();use(p,b,mat,true);
-            assertNotNull(find(p,"seed_"+entry.getValue()));assertFalse(Farm.ripe(b));
+            assertNotNull(find(p,"seed_"+entry.result()));assertFalse(Farm.ripe(b));
         }
-        var a=new Core.Crop("glow","丰产");var d=new Core.Crop("glow","巨大");
+        var a=new Breeding.Crop("glow","丰产");var d=new Breeding.Crop("glow","巨大");
         assertEquals("丰产,巨大",a.cross("glow",d,1).traits());
     }
     @Test @Order(6) void minionCollectionOwnershipPauseAndResume() throws Exception{
         Block b=site();assertFalse(place(p,b,Material.BARREL,make("farmer")).isCancelled());
         var a=w.stations.find(b);assertNotNull(a);
-        a.store=new Core.Stock(0,System.currentTimeMillis()-86_400_000);
+        a.store=new Production.Stock(0,System.currentTimeMillis()-86_400_000);
         use(friend,b,air(),false);
         assertEquals(0,a.store.count());assertFalse(friend.getInventory().contains(Material.WHEAT));
         use(p,b,air(),false);
         assertTrue(p.getInventory().contains(Material.WHEAT,w.cfg.capacity()));
         assertEquals(0,a.store.count());
         use(p,b,ItemStack.of(Material.WHEAT,16),true);assertEquals(2,a.level);
-        a.store=new Core.Stock(8,System.currentTimeMillis());
+        a.store=new Production.Stock(8,System.currentTimeMillis());
         use(p,b,air(),true);assertEquals(Material.AIR,b.getType());
         var item=find(p,"farmer").clone();
         assertEquals("",a.position);
@@ -150,7 +152,7 @@ class OfflineTest {
         var a=w.stations.find(b);assertNotNull(a);
         var e=new BlockBreakEvent(b,friend);server.getPluginManager().callEvent(e);
         assertTrue(e.isCancelled());assertSame(a,w.stations.find(b));
-        a.store=new Core.Stock(64,System.currentTimeMillis()-8000_000);
+        a.store=new Production.Stock(64,System.currentTimeMillis()-8000_000);
         for(int i=1;i<36;i++)p.getInventory().setItem(i,ItemStack.of(Material.STONE,64));
         use(p,b,air(),false);
         assertTrue(p.getInventory().contains(Material.RAW_IRON,64));
@@ -215,20 +217,20 @@ class OfflineTest {
         }finally{Files.writeString(path,original);w.applyConfig();}
     }
     @Test @Order(12) void noBacklogAfterFullStore(){
-        var s=new Core.Stock(0,0);
+        var s=new Production.Stock(0,0);
         assertEquals(0,s.advance(299999,300000,64).count());
         assertEquals(1,s.advance(300000,300000,64).count());
         var full=s.advance(86_400_000,300000,64);
         assertEquals(64,full.count());
-        assertEquals(0,new Core.Stock(0,full.tick()).advance(86_400_001,300000,64).count());
+        assertEquals(0,new Production.Stock(0,full.tick()).advance(86_400_001,300000,64).count());
         assertEquals(s,s.advance(-1,30,4));
-        assertEquals(2,Core.missing(8,6,9));
-        assertEquals(0,Core.missing(8,11,9));
-        assertEquals(1,Core.missing(8,6,1));
+        assertEquals(2,Production.missing(8,6,9));
+        assertEquals(0,Production.missing(8,11,9));
+        assertEquals(1,Production.missing(8,6,1));
     }
     @Test @Order(13) void fullBagThenPartialCollectionDoesNotLoseStock(){
         Stations.Node node=w.stations.all.values().stream().filter(n->n.kind.equals("miner")).findFirst().orElseThrow();
-        node.store=new Core.Stock(64,System.currentTimeMillis()-8_000_000);
+        node.store=new Production.Stock(64,System.currentTimeMillis()-8_000_000);
         for(int i=1;i<36;i++)p.getInventory().setItem(i,ItemStack.of(Material.STONE,64));
         p.getInventory().setItem(10,ItemStack.of(Material.RAW_IRON,60));
         assertEquals(4,room(p.getInventory(),produce("iron",1))-64);
@@ -390,16 +392,17 @@ class OfflineTest {
         assertTrue(Farm.ripe(b));
     }
     @Test @Order(25) void recipeGraphRejectsMissingInputsAndCycles(){
-        var map=new HashMap<>(w.cfg.cross());map.remove("wheat+SUNFLOWER");
-        map.put("glow+KELP","honey");
-        assertThrows(IllegalArgumentException.class,()->Core.validate(map));
-        assertEquals("glow:速生,丰产",Core.Crop.parse("glow:速生,丰产").id());
+        var map=new HashMap<String,String>();
+        for(var e:w.cfg.breeding().routes())map.put(e.result(),e.field()+"+"+e.hand());
+        map.put("honey","glow+KELP");
+        assertThrows(IllegalArgumentException.class,()->new Breeding(map,Settings::isItem));
+        assertEquals("glow:速生,丰产",Breeding.Crop.parse("glow:速生,丰产").id());
     }
     @Test @Order(26) void switchProfileKeepsPartialElapsedTime() throws Exception {
         var path=new java.io.File(w.getDataFolder(),"config.yml").toPath();
         String original=Files.readString(path);
         var a=w.stations.all.values().stream().filter(n->n.kind.equals("miner")).findFirst().orElseThrow();
-        a.store=new Core.Stock(1,System.currentTimeMillis()-450_000);
+        a.store=new Production.Stock(1,System.currentTimeMillis()-450_000);
         try{
             Files.writeString(path,original.replace("iron-seconds: 900","iron-seconds: 10"));
             w.applyConfig();
@@ -412,20 +415,20 @@ class OfflineTest {
     }
     @Test @Order(27) void harvestThenSwitchMinionAndPersist() throws Exception {
         var a=w.stations.all.values().stream().filter(n->n.kind.equals("farmer")).findFirst().orElseThrow();
-        a.store=new Core.Stock(0,System.currentTimeMillis());
+        a.store=new Production.Stock(0,System.currentTimeMillis());
         var b=a.block();assertNotNull(b);
         assertSame(a,w.stations.find(b),"station not in world after reload "+a.position+" "+b.getType());
         assertTrue(a.mine(p));
         p.getPersistentDataContainer().remove(key("grown_leaf"));
-        use(p,b,seed(new Core.Crop("leaf",""),1),false);
+        use(p,b,seed(new Breeding.Crop("leaf",""),1),false);
         assertEquals("wheat",a.product);
-        var plant=site();place(p,plant,Material.WHEAT,seed(new Core.Crop("leaf","丰产"),1));grow(plant);
+        var plant=site();place(p,plant,Material.WHEAT,seed(new Breeding.Crop("leaf","丰产"),1));grow(plant);
         use(p,plant,air(),false);assertEquals(2,find(p,"crop_leaf").getAmount());
         assertTrue(p.getPersistentDataContainer().has(key("grown_leaf")));assertEquals(0,a.store.count());
-        var change=use(p,b,seed(new Core.Crop("leaf",""),1),false);
+        var change=use(p,b,seed(new Breeding.Crop("leaf",""),1),false);
         assertEquals(org.bukkit.event.Event.Result.DENY,change.useInteractedBlock());assertEquals("leaf",a.product);
         assertEquals("leaf",new Stations(w).all.get(a.token).product);
-        p.getInventory().clear();a.store=new Core.Stock(0,System.currentTimeMillis()-a.period(w.cfg)*3-10);
+        p.getInventory().clear();a.store=new Production.Stock(0,System.currentTimeMillis()-a.period(w.cfg)*3-10);
         use(p,b,air(),false);assertEquals(3,find(p,"crop_leaf").getAmount());
         assertEquals(0,new Stations(w).all.get(a.token).store.count());
         assertEquals(0,a.store.count());
@@ -603,7 +606,7 @@ class OfflineTest {
                 String joined=String.join("\n",craft)+"\n"+String.join("\n",field);
                 assertFalse(joined.contains("接上页"),joined);
                 for(String recipe:c.recipes().keySet())assertTrue(joined.contains(name(recipe)),recipe);
-                for(String kind:c.cross().values())assertTrue(joined.contains(name(kind)+"种子"),kind);
+                for(var route:c.breeding().routes())assertTrue(joined.contains(name(route.result())+"种子"),route.result());
                 checkSize(craft.stream().map(s->s.replaceAll("§[0-9a-f]","")).toList());
                 checkSize(field.stream().map(s->s.replaceAll("§[0-9a-f]","")).toList());
             }

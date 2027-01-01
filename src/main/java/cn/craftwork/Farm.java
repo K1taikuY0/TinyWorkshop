@@ -1,4 +1,5 @@
 package cn.craftwork;
+import cn.craftwork.rules.Breeding;
 
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
@@ -18,11 +19,11 @@ final class Farm implements Listener {
     final Workshop plugin;
     Farm(Workshop w){plugin=w;}
     boolean on(Block b){return plugin.cfg.on("farm")&&plugin.cfg.in(b.getWorld());}
-    static Core.Crop read(Block b){
+    static Breeding.Crop read(Block b){
         var s=b.getChunk().getPersistentDataContainer().get(at("plant",b),PersistentDataType.STRING);
-        return s==null?new Core.Crop("wheat",""):Core.Crop.parse(s);
+        return s==null?new Breeding.Crop("wheat",""):Breeding.Crop.parse(s);
     }
-    static void set(Block b,Core.Crop crop){
+    static void set(Block b,Breeding.Crop crop){
         var store=b.getChunk().getPersistentDataContainer();
         if(crop==null)store.remove(at("plant",b));
         else store.set(at("plant",b),PersistentDataType.STRING,crop.id());
@@ -37,7 +38,7 @@ final class Farm implements Listener {
         Block b=e.getBlockPlaced();
         if(!e.canBuild()||b.getType()!=Material.WHEAT)return;
         String id=id(e.getItemInHand());
-        set(b,id.startsWith("seed_")?Core.Crop.parse(id.substring(5)):null);
+        set(b,id.startsWith("seed_")?Breeding.Crop.parse(id.substring(5)):null);
     }
     @EventHandler(ignoreCancelled=true)
     public void grow(BlockGrowEvent e){
@@ -67,7 +68,7 @@ final class Farm implements Listener {
             for(var item:drops)b.getWorld().dropItemNaturally(b.getLocation().clone().add(.5,.2,.5),item);
         });
     }
-    static List<ItemStack> rewards(Player p,Core.Crop crop) {
+    static List<ItemStack> rewards(Player p,Breeding.Crop crop) {
         List<ItemStack> result=new ArrayList<>();
         int count=crop.has("丰产")?2:1;
         if(crop.has("巨大")&&ThreadLocalRandom.current().nextInt(4)==0)count+=2;
@@ -89,7 +90,7 @@ final class Farm implements Listener {
             spend(p,1);give(p,meal(kind));tip(p,name("meal_"+kind)+" · "+effect(kind));return true;
         }
         if(b.getType()!=Material.WHEAT)return false;
-        Core.Crop base=read(b);
+        Breeding.Crop base=read(b);
         boolean special=!base.id().equals("wheat");
         if(hand.getType().isAir()&&special){
             if(!ripe(b)){tip(p,name(base.kind())+" · "+base.traits()+" · 还在生长");return true;}
@@ -100,21 +101,20 @@ final class Farm implements Listener {
             return true;
         }
         if(!p.isSneaking()||hand.getType().isAir())return false;
-        Core.Crop pollen=null;
-        if(id.startsWith("seed_"))pollen=Core.Crop.parse(id.substring(5));
-        else if(plain(hand,Material.WHEAT_SEEDS))pollen=new Core.Crop("wheat","");
+        Breeding.Crop pollen=null;
+        if(id.startsWith("seed_"))pollen=Breeding.Crop.parse(id.substring(5));
+        else if(plain(hand,Material.WHEAT_SEEDS))pollen=new Breeding.Crop("wheat","");
         String ingredient=id.startsWith("crop_")?id.substring(5):hand.getType().name();
         boolean same=pollen!=null&&pollen.kind().equals(base.kind());
-        boolean candidate=pollen!=null||id.startsWith("crop_")||plugin.cfg.cross().keySet().stream().anyMatch(a->a.endsWith("+"+ingredient));
+        boolean candidate=pollen!=null||id.startsWith("crop_")||plugin.cfg.breeding().accepts(ingredient);
         if(!candidate)return false;
         if(!ripe(b)){tip(p,"等"+name(base.kind())+"成熟再试 · 材料保留");return true;}
-        String result=same?base.kind():plugin.cfg.cross().get(base.kind()+"+"+ingredient);
+        String result=same?base.kind():plugin.cfg.breeding().result(base.kind(),ingredient).orElse(null);
         if(result==null || (!same&&!id.startsWith("crop_")&&!plain(hand,hand.getType()))){
-            String hint=plugin.cfg.cross().keySet().stream().filter(a->a.startsWith(base.kind()+"+"))
-                .map(a->name(a.substring(a.indexOf('+')+1))).findFirst().orElse("同品种的种子");
+            String hint=plugin.cfg.breeding().hint(base.kind()).map(Items::name).orElse("同品种的种子");
             tip(p,"没有配成 · 不消耗材料 · 可以试试"+hint);return true;
         }
-        var child=base.cross(result,pollen,ThreadLocalRandom.current().nextInt(Core.TRAITS.size()));
+        var child=base.cross(result,pollen,ThreadLocalRandom.current().nextInt(Breeding.TRAITS.size()));
         reset(b);spend(p,1);give(p,seed(child,1));
         msg(p,name(base.kind())+" → "+name(result)+"种子 · "+child.traits()+"。种到耕地，成熟后空手右键采收。");
         return true;

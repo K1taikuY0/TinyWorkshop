@@ -1,4 +1,6 @@
 package cn.craftwork;
+import cn.craftwork.rules.Breeding;
+import cn.craftwork.rules.Production;
 
 import java.io.*;
 import java.nio.file.*;
@@ -33,11 +35,11 @@ final class Stations implements Listener {
         String token,kind,product,position;
         UUID owner;
         int level=1,charge=0,limit=0;
-        Core.Stock store;
+        Production.Stock store;
         Node(String kind,UUID owner,long time) {
             this.kind=kind;this.owner=owner;token=UUID.randomUUID().toString();
             product=kind.equals("miner")?"iron":"wheat";
-            store=new Core.Stock(0,time);
+            store=new Production.Stock(0,time);
             position="";
         }
         Block block(){
@@ -49,11 +51,11 @@ final class Stations implements Listener {
             return w.getBlockAt(x,y,z);
         }
         boolean mine(Player p){return p.getUniqueId().equals(owner);}
-        long period(Settings c){return Core.period(kind.equals("miner")?c.ironSeconds():c.wheatSeconds(),level);}
+        long period(Settings c){return Production.period(kind.equals("miner")?c.ironSeconds():c.wheatSeconds(),level);}
         void settle(long time,Settings c){
             if(!helper(kind))return;
             if(!position.isEmpty()&&c.on("helpers")&&(c.on("farm")||product.equals("iron")||product.equals("wheat")))store=store.advance(time,period(c),c.capacity());
-            else store=new Core.Stock(store.count(),time);
+            else store=new Production.Stock(store.count(),time);
         }
         ItemStack portable(){
             var out=make(kind);
@@ -80,8 +82,8 @@ final class Stations implements Listener {
             var a=new Node(data.getString(s+"kind"),UUID.fromString(data.getString(s+"owner")),0);
             a.token=t;a.position=data.getString(s+"position","");a.product=data.getString(s+"product",a.product);
             a.level=data.getInt(s+"level",1);a.limit=data.getInt(s+"limit",0);
-            a.charge=data.getInt(s+"charge",0);a.store=new Core.Stock(data.getInt(s+"stock",0),data.getLong(s+"tick",System.currentTimeMillis()));
-            if(!STATIONS.contains(a.kind)||a.level<1||a.store.count()<0||a.store.count()>512||(!a.product.equals("iron")&&!Core.CROPS.contains(a.product)))
+            a.charge=data.getInt(s+"charge",0);a.store=new Production.Stock(data.getInt(s+"stock",0),data.getLong(s+"tick",System.currentTimeMillis()));
+            if(!STATIONS.contains(a.kind)||a.level<1||a.store.count()<0||a.store.count()>512||(!a.product.equals("iron")&&!Breeding.CROPS.contains(a.product)))
                 throw new IOException("无效工位记录 "+t);
             if(!a.position.isEmpty()){
                 if(!a.position.matches("[0-9a-f-]{36}:-?[0-9]+:-?[0-9]+:-?[0-9]+")||where.put(a.position,a)!=null)throw new IOException("工位坐标冲突 "+t);
@@ -113,11 +115,10 @@ final class Stations implements Listener {
     void close(){
         for(var a:models.values())a.remove();
         models.clear();
-        if(!plugin.cfg.on("helpers")||!plugin.cfg.on("farm"))settle();
+        if(!plugin.cfg.on("helpers")||!plugin.cfg.on("farm"))settle(System.currentTimeMillis());
         save();
     }
-    void settle(){
-        long now=System.currentTimeMillis();
+    void settle(long now){
         for(Node a:all.values())if(helper(a.kind)&&!a.position.isEmpty()) {
             a.settle(now,plugin.cfg);dirty=true;
         }
@@ -186,7 +187,7 @@ final class Stations implements Listener {
         var token=it.getPersistentDataContainer().get(LINK,PersistentDataType.STRING);
         Node a=token==null?new Node(id,e.getPlayer().getUniqueId(),now):all.get(token);
         if(a==null)return;
-        a.position=pos(b);a.store=new Core.Stock(a.store.count(),now);
+        a.position=pos(b);a.store=new Production.Stock(a.store.count(),now);
         barrel.getPersistentDataContainer().set(NODE,PersistentDataType.STRING,a.token);
         barrel.update(false,false);
         all.put(a.token,a);where.put(a.position,a);changed();
@@ -232,7 +233,7 @@ final class Stations implements Listener {
             int k=Math.min(before,room(p.getInventory(),item));
             if(k>0) {
                 put(p.getInventory(),item,k);
-                a.store=new Core.Stock(before-k,a.store.tick());
+                a.store=new Production.Stock(before-k,a.store.tick());
                 changed();
             }
             long wait=Math.max(1,(a.period(plugin.cfg)-Math.max(0,now-a.store.tick())+999)/1000);
@@ -241,16 +242,16 @@ final class Stations implements Listener {
             if(a.level>=plugin.cfg.maxLevel())tip(p,"小人已满级");
             else if(hand.getAmount()<plugin.cfg.upgrade())tip(p,"手持 "+plugin.cfg.upgrade()+" 份材料即可升级");
             else {
-                spend(p,plugin.cfg.upgrade());a.level++;a.store=new Core.Stock(a.store.count(),now);
+                spend(p,plugin.cfg.upgrade());a.level++;a.store=new Production.Stock(a.store.count(),now);
                 removeModel(a);changed();tip(p,"已升级 Lv."+a.level+" · 每 "+(a.period(plugin.cfg)/1000)+" 秒一份");
             }
         }else if(a.kind.equals("farmer")&&(id(hand).startsWith("seed_")||plain(hand,Material.WHEAT_SEEDS))){
-            String target=id(hand).isEmpty()?"wheat":Core.Crop.parse(id(hand).substring(5)).kind();
+            String target=id(hand).isEmpty()?"wheat":Breeding.Crop.parse(id(hand).substring(5)).kind();
             if(a.store.count()>0)tip(p,"请先空手收完上一茬");
             else if(!target.equals("wheat")&&(!plugin.cfg.on("farm")||!p.getPersistentDataContainer().has(key("grown_"+target))))
                 tip(p,"自己先种出并收获一茬");
             else if(!a.product.equals(target)){
-                a.product=target;a.store=new Core.Stock(0,now);removeModel(a);changed();tip(p,"改种 "+label(target));
+                a.product=target;a.store=new Production.Stock(0,now);removeModel(a);changed();tip(p,"改种 "+label(target));
             }
         }else tip(p,"空手收货 · 潜行空手收回 · 潜行手持 "+plugin.cfg.upgrade()+" 份"+(a.kind.equals("miner")?"粗铁":"小麦")+"升级");
         return true;
@@ -263,7 +264,7 @@ final class Stations implements Listener {
             tip(p,"摊主还没上架可售物品");return;
         }
         String title=id(good);
-        String label=title.isEmpty()?good.getType().name():title.startsWith("seed_")?name(Core.Crop.parse(title.substring(5)).kind())+"种子":
+        String label=title.isEmpty()?good.getType().name():title.startsWith("seed_")?name(Breeding.Crop.parse(title.substring(5)).kind())+"种子":
             title.startsWith("crop_")?name(title.substring(5)):name(title);
         if(!p.isSneaking()||!plain(p.getInventory().getItemInMainHand(),Material.EMERALD)){
             tip(p,label+" × 1 · 手持 1 颗绿宝石潜行右键购买");return;
@@ -378,7 +379,7 @@ final class Stations implements Listener {
                 for(var side:SIDE)if(safe(b,side,1)&&b.getRelative(side).getType()==Material.REDSTONE_BLOCK)electric=true;
                 if(b.getRelative(BlockFace.UP).getType()==Material.REDSTONE_BLOCK||
                    b.getRelative(BlockFace.DOWN).getType()==Material.REDSTONE_BLOCK)electric=true;
-                if(!electric||Core.missing(a.limit,stock,1)==0)return;
+                if(!electric||Production.missing(a.limit,stock,1)==0)return;
             }
             for(BlockFace face:SIDE){
                 if(!safe(b,face,1)||!safe(b,face,2)||!isShaft(b.getRelative(face)))continue;

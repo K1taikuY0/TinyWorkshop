@@ -1,4 +1,5 @@
 package cn.craftwork;
+import cn.craftwork.rules.Breeding;
 
 import java.util.*;
 import org.bukkit.*;
@@ -76,7 +77,7 @@ final class Items {
         };
         return tag(m,id,amount,name(id),List.of(hint));
     }
-    static ItemStack seed(Core.Crop crop,int n){
+    static ItemStack seed(Breeding.Crop crop,int n){
         if(crop.kind().equals("wheat")&&crop.traits().isEmpty())return ItemStack.of(Material.WHEAT_SEEDS,n);
         var lore=new ArrayList<String>();
         if(!crop.traits().isEmpty())lore.add("特性 · "+crop.traits().replace(",","、"));

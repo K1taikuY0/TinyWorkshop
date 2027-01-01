@@ -74,14 +74,12 @@ public class Workshop extends JavaPlugin implements Listener {
         var next=Settings.load(new File(getDataFolder(),"config.yml"));
         var old=cfg;
         try{recipes(next);}catch(Exception ex){recipes(old);throw ex;}
-        stations.settle();
+        long now=System.currentTimeMillis();
+        stations.settle(now);
         for(var a:stations.all.values()){
             stations.removeModel(a);
             if(Stations.helper(a.kind)&&!a.position.isEmpty()&&a.period(old)!=a.period(next)){
-                long now=System.currentTimeMillis();
-                long elapsed=Math.max(0,now-a.store.tick());
-                long scaled=Math.min(a.period(next)-1,elapsed*a.period(next)/a.period(old));
-                a.store=new Core.Stock(a.store.count(),now-scaled);
+                a.store=a.store.retime(now,a.period(old),a.period(next));
             }
         }
         stations.save();
@@ -152,9 +150,8 @@ public class Workshop extends JavaPlugin implements Listener {
             }
             case "farm"->{
                 msg(p,"拿右边的材料，潜行右键左边的成熟作物。配错不扣材料。");
-                for(var entry:cfg.cross().entrySet()){
-                    var parts=entry.getKey().split("\\+");
-                    line(p,name(parts[0])+" ＋ "+name(parts[1])+" → "+name(entry.getValue())+" · "+effect(entry.getValue()));
+                for(var route:cfg.breeding().routes()){
+                    line(p,name(route.field())+" ＋ "+name(route.hand())+" → "+name(route.result())+" · "+effect(route.result()));
                 }
                 line(p,"耕地播种，空手右键收获并自动留种。拿收获物点空炼药锅做饭。");
                 line(p,"同品种种子交配可换特性。拿铃铛点猪看它会寻菌还是随铃。");

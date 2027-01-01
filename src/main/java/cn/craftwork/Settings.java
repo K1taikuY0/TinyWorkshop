@@ -1,4 +1,5 @@
 package cn.craftwork;
+import cn.craftwork.rules.Breeding;
 
 import java.io.File;
 import java.util.*;
@@ -10,7 +11,7 @@ record Settings(Set<String> enabled,Set<String> worlds,boolean join,
     int limit,int wheatSeconds,int ironSeconds,int capacity,int upgrade,int maxLevel,
     int cycle,int stock,int coal,int light,int cooldown,
     double health,double damage,int rest,int timeout,int minY,int maxY,int mineralChance,
-    Map<String,String> cross,Map<String,Shape> recipes) {
+    Breeding breeding,Map<String,Shape> recipes) {
 
     record Shape(String[] rows,Map<Character,Material> keys) {}
     static final Map<String,String> GROUPS=Map.of("farmer","helpers","miner","helpers","wand","magic",
@@ -29,15 +30,10 @@ record Settings(Set<String> enabled,Set<String> worlds,boolean join,
         if(!y.isList("worlds")||!y.isBoolean("show-join-tip"))throw new IllegalArgumentException("检查 worlds 和 show-join-tip");
         for (Object name:Objects.requireNonNull(y.getList("worlds")))
             if (!(name instanceof String v)||v.isBlank())throw new IllegalArgumentException("无效世界名");
-        Map<String,String> crosses=new LinkedHashMap<>();
-        for(String made:Core.CROPS.subList(1,Core.CROPS.size())) {
-            String s=y.getString("crosses."+made,"").replace(" ","");
-            String[] pair=s.split("\\+",-1);
-            if(pair.length!=2||!(Core.CROPS.contains(pair[1])||isItem(pair[1])))
-                throw new IllegalArgumentException("无效配对 "+made);
-            if(crosses.put(s,made)!=null)throw new IllegalArgumentException("重复配对 "+s);
-        }
-        Core.validate(crosses);
+        var inputs=new LinkedHashMap<String,String>();
+        for(String result:Breeding.CROPS.subList(1,Breeding.CROPS.size()))
+            inputs.put(result,y.getString("crosses."+result,""));
+        var breeding=new Breeding(inputs,Settings::isItem);
         Map<String,Shape> recipes=new LinkedHashMap<>();
         Set<String> patterns=new HashSet<>();
         for(String id:List.of("farmer","miner","lamp","wand","hammer","assembler","stall")){
@@ -71,7 +67,7 @@ record Settings(Set<String> enabled,Set<String> worlds,boolean join,
           n(y,"industry.coal-uses",1,256),n(y,"magic.light-seconds",1,180),
           n(y,"magic.cooldown-seconds",1,60),n(y,"boss.health",5,500),
           n(y,"boss.damage",1,18),n(y,"boss.cooldown-seconds",1,3600),
-          n(y,"boss.timeout-seconds",30,600),minY,maxY,n(y,"mining.chance-percent",0,100),Collections.unmodifiableMap(crosses),recipes);
+          n(y,"boss.timeout-seconds",30,600),minY,maxY,n(y,"mining.chance-percent",0,100),breeding,Collections.unmodifiableMap(recipes));
     }
     static boolean isItem(String s) {
         try { Material m=Material.valueOf(s);return !m.isAir()&&m.isItem(); }
