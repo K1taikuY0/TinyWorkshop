@@ -1,6 +1,6 @@
-# 轻工坊 0.1.1
+# 轻工坊 0.1.2
 
-朋友服试玩版。目标环境为 Paper 26.3、Java 25，原版客户端可用。构建用 Paper 26.3 build 278，离线测试用 MockBukkit 26.3。尚未在真实服务器上验证。
+朋友服试玩版。目标环境为 Paper 26.3、Java 25，原版客户端可用。构建用 Paper 26.3 build 278，离线测试用 MockBukkit 26.3。更新前先备份世界与插件目录。
 
 ## 进服先做什么
 
@@ -13,16 +13,40 @@
 
 ## 安装与协作
 
-从 [Releases](https://github.com/K1taikuY0/TinyWorkshop/releases) 获取服主包。先在测试世界停服备份，只放一份 JAR 到 `plugins`。从 0.1.0 升级时保留原数据目录，移出旧 JAR。详细步骤见 `试玩说明.txt`。服主可用 `/wf kit` 发放试玩材料给自己。
+从 [Releases](https://github.com/K1taikuY0/TinyWorkshop/releases) 获取服主包。先在测试世界停服备份，只放一份 JAR 到 `plugins`。从 0.1.0 或 0.1.1 升级时保留原数据目录，移出旧 JAR。详细步骤见 `试玩说明.txt`。服主可用 `/wf kit` 发放试玩材料给自己。
 
 改玩法从 `main` 拉分支，先跑下方离线测试，提交合并请求时写清玩家能看到的变化、是否要换配置和已测范围。服主面板信息、真实存档、服务端和依赖包都留在仓库外。
 
 ## 从哪里改
 
-- 想调玩法开关、配方、耗时、上限和伤害，先看 `src/main/resources/config.yml`。线上副本是 `plugins/TinyWorkshop/config.yml`。用 `/wf reload` 更新。
-- 想换品种和料理，改 `Farm.java`、`Core.java` 和 `Items.java`。种子、物品和已放置工位有固定 ID，改中文名称不用动 ID。
-- 小人、工坊和摊位在 `Stations.java`。寻脉镐和界门在 `Exploration.java`，光杖与灯路在 `Magic.java`，南瓜大王在 `HarvestBoss.java`。
-- `Workshop.java` 管指令和事件分派。`Guides.java` 管发书和补领，`GuidePages.java` 管两本书的文字与图案。`src/test/resources/quick.yml` 是服主包里的快速配置。
+先改 `src/main/resources/config.yml` 或服务器的 `plugins/TinyWorkshop/config.yml`，用 `/wf reload` 生效。配方错误时沿用上一次通过校验的设置。原版配置没有 `industry.inputs` 时沿用铁锭制轴、铜锭加火把制灯。
+
+| 想改的部分 | 先看这里 |
+| --- | --- |
+| 玩法开关、速度、上限、工作台配方 | 配置里的 `enabled`、`helpers`、`industry`、`recipes` |
+| 杂交路线、遗传与种子格式 | `crosses`、`rules/Breeding.java` |
+| 小人产量、燃料、红石常备量 | `rules/Production.java` |
+| 工作台图案与材料校验 | `rules/Crafting.java` |
+| 加工配方与扣料 | `rules/Processing.java` 管规则，`MachineRunner.java` 对接木桶与多方块结构 |
+| 工位保存和读档 | `StationStore.java`。改中文名时保留已有物品 ID 和存档字段 |
+| 新手指引 | `Guides.java` 发书，`GuidePages.java` 编排书页，`Items.java` 提供名称 |
+| 其他玩法 | `Farm.java` 农田动物，`Magic.java` 灯路，`HarvestBoss.java` 首领，`Exploration.java` 矿物和界门 |
+
+在原有的 `industry` 段内修改 `inputs`。下面的示例让锤子每次用两块铁锭，装配机改用红石粉与火把。
+
+```yaml
+  inputs:
+    hammer: [IRON_INGOT, IRON_INGOT]
+    assembler: [REDSTONE, TORCH]
+```
+
+每轮可配置 1 到 4 份原版材料。煤和木炭在蒸汽锤里专门用作燃料。随身指南、工位放置提示与 `/wf industry` 会同步显示原料。机器默认产物仍为主轴和铜矿灯。试玩服可参考 `src/test/resources/quick.yml`。
+
+## 复用或重写
+
+`src/main/java/cn/craftwork/rules` 只用 Java 标准库。可以把这个目录和 `src/test/java/cn/craftwork/rules/RulesCheck.java` 一起复制到新项目。需要服务器参与的读写留在外层。比如更换多方块结构只改 `MachineRunner` 的连接判断，燃料算法、合成表和存档可以保留。
+
+运行 `python build.py --rules` 用 JDK 25 单独校验规则，无需下载依赖。改过交互、物品或存档后，再跑完整测试。
 
 ## 重建和测试
 
@@ -32,7 +56,7 @@
 python build.py --test
 ```
 
-首次运行下载并校验固定版本的 Paper、对应原版包和测试依赖。脚本只从包里取编译库，不启动服务端。缓存完整后可执行 `python build.py --test --offline`。只编译可省略 `--test`。输出文件在 `build/TinyWorkshop-0.1.1.jar`。测试直接加载生成的 JAR，结果在 `build/test-results.txt`。通过后打开 `build/新手指南.html`，可以逐页查看从模拟玩家背包中读出的默认书页。网页样式与游戏界面有区别。
+首次运行下载并校验固定版本的 Paper、对应原版包和测试依赖。脚本只从包里取编译库，不启动服务端。缓存完整后可执行 `python build.py --test --offline`。只编译可省略 `--test`。输出文件在 `build/TinyWorkshop-0.1.2.jar`。测试直接加载生成的 JAR，结果在 `build/test-results.txt`。通过后打开 `build/新手指南.html`，可以逐页查看从模拟玩家背包中读出的默认书页。网页样式与游戏界面有区别。
 
 已有对应包也可以传入本地路径
 
@@ -41,4 +65,3 @@ python build.py --test --offline --paper paper-26.3-278.jar --vanilla mojang_26.
 ```
 
 源码包不包含 Minecraft、Paper 或测试库。正式使用前应在独立测试世界里验证区块卸载、重启恢复、保护插件、多玩家和首领走位。
-

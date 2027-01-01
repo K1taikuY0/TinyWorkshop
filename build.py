@@ -46,9 +46,20 @@ def guide_preview():
     template=(BASE/'tools'/'preview.html').read_text('utf-8')
     data=json.dumps(books,ensure_ascii=False).replace('<','\\u003c')
     (BUILD/'新手指南.html').write_text(template.replace('/*BOOK_DATA*/[]',data),encoding='utf-8')
+def check_rules():
+    """Keep the gameplay layer usable in a plain Java project, without Paper on the classpath."""
+    with tempfile.TemporaryDirectory(dir=BUILD,prefix='rules-') as tmp:
+        package=Path('java/cn/craftwork/rules')
+        files=sorted(str(p) for p in (BASE/'src/main'/package).rglob('*.java'))
+        files.append(str(BASE/'src/test'/package/'RulesCheck.java'))
+        subprocess.run([binary('javac'),'-encoding','UTF-8','-proc:none','--release','25',
+                        '-cp',tmp,'-d',tmp,*files],check=True)
+        subprocess.run([binary('java'),'-cp',tmp,'cn.craftwork.rules.RulesCheck'],check=True)
 def run():
     parser=argparse.ArgumentParser()
-    parser.add_argument('--test',action='store_true')
+    mode=parser.add_mutually_exclusive_group()
+    mode.add_argument('--test',action='store_true',help='Run isolated rule checks plus the plugin tests')
+    mode.add_argument('--rules',action='store_true',help='Run JDK-only rule checks without downloads')
     parser.add_argument('--offline',action='store_true')
     parser.add_argument('--paper',type=Path)
     parser.add_argument('--vanilla',type=Path)
@@ -56,6 +67,8 @@ def run():
     a=parser.parse_args()
     cache=BUILD/'cache'
     BUILD.mkdir(exist_ok=True)
+    if a.rules or a.test:check_rules()
+    if a.rules:return
     paper=checked(a.paper,PAPER_SHA) if a.paper else dependency(cache,'https://fill-data.papermc.io/v1/objects/'+PAPER_SHA+'/paper-26.3-278.jar',PAPER_SHA,a.offline)
     with zipfile.ZipFile(paper) as z:
         checksum,mojang,_=z.read('META-INF/download-context').decode().strip().split('\t')
@@ -76,7 +89,9 @@ def run():
             shutil.copytree(src/'resources',dst,dirs_exist_ok=True)
             return dst
         classes=compile_to('main',str(libs/'*'))
-        jar=stage/'TinyWorkshop-0.1.1.jar'
+        version=re.search(r"(?m)^version: '([0-9]+\.[0-9]+\.[0-9]+)'\s*$",(classes/'plugin.yml').read_text('utf-8'))
+        if not version:raise SystemExit('Set a numeric version in plugin.yml')
+        jar=stage/('TinyWorkshop-'+version[1]+'.jar')
         with zipfile.ZipFile(jar,'w') as archive:
             for path in sorted(classes.rglob('*')):
                 if path.is_file():
