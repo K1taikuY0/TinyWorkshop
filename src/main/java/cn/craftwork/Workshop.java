@@ -158,8 +158,8 @@ public class Workshop extends JavaPlugin implements Listener {
             }
             case "industry"->{
                 msg(p,"把蒸汽锤、机械主轴、装配机在同一高度挨着排成直线。");
-                line(p,"先给蒸汽锤放煤和铁锭锻造主轴。留些煤，锤子还要供汽。");
-                line(p,"装配机放铜锭和火把，每 "+cfg.cycle()+" 秒做一盏。拿铜矿灯右键装配机，再贴上红石块，常备 "+cfg.stock()+" 盏。");
+                line(p,"蒸汽锤放"+inputs(cfg.processing().hammer())+"锻造主轴。用煤或木炭供汽。");
+                line(p, "装配机放"+inputs(cfg.processing().assembler())+"，每 "+cfg.cycle()+" 秒做一盏。拿铜矿灯右键装配机，再贴上红石块，常备 "+cfg.stock()+" 盏。");
                 line(p,"空手打开机器，清空后挖掉即可收回。/wf recipes 查做法。");
             }
             case "boss"->{

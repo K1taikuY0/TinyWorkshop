@@ -20,6 +20,7 @@ import static cn.craftwork.Items.*;
 final class Stations implements Listener {
     final Workshop plugin;
     final StationStore db;
+    private final MachineRunner machines=new MachineRunner(this);
     final Map<String,Node> all=new LinkedHashMap<>();
     final Map<String,Node> where=new HashMap<>();
     final Map<String,ArmorStand> models=new HashMap<>();
@@ -169,8 +170,8 @@ final class Stations implements Listener {
         all.put(a.token,a);where.put(a.position,a);changed();
         msg(e.getPlayer(),switch(id){
             case "miner","farmer"->name(id)+"开工。空手收货，潜行空手收回。";
-            case "hammer"->"放铁锭和煤进桶，自动锻主轴。";
-            case "assembler"->"用主轴连接蒸汽锤，放入铜锭和火把。";
+            case "hammer"->"放入"+inputs(plugin.cfg.processing().hammer())+"，用煤或木炭锻主轴。";
+            case "assembler"->"用主轴连接蒸汽锤，放入"+inputs(plugin.cfg.processing().assembler())+"。";
             default->"左上格放商品，其他格留给收款。每件售价 1 颗绿宝石。";
         });
     }
@@ -314,56 +315,8 @@ final class Stations implements Listener {
         return b.getType()==Material.IRON_BARS&&b.getChunk().getPersistentDataContainer().has(at("shaft",b));
     }
 
-    static int index(Inventory inv,Material m){
-        var c=inv.getStorageContents();
-        for(int i=0;i<c.length;i++)if(plain(c[i],m))return i;
-        return -1;
-    }
-    static void use(Inventory inv,int slot){
-        var item=Objects.requireNonNull(inv.getItem(slot));
-        if(item.getAmount()==1)inv.setItem(slot,null);
-        else{item.setAmount(item.getAmount()-1);inv.setItem(slot,item);}
-    }
-    boolean powered(Node hammer,Inventory bin){
-        if(hammer.charge==0){
-            int fuel=index(bin,Material.COAL);
-            if(fuel<0)fuel=index(bin,Material.CHARCOAL);
-            if(fuel<0)return false;
-            use(bin,fuel);hammer.charge=plugin.cfg.coal();
-        }
-        hammer.charge--;dirty=true;return true;
-    }
-    void runMachine(Node a,Block b) {
-        if(!(b.getState() instanceof Barrel barrel))return;
-        var bin=barrel.getInventory();
-        if(a.kind.equals("hammer")){
-            int iron=index(bin,Material.IRON_INGOT);
-            if(iron<0)return;
-            var shaft=make("shaft");
-            if(room(bin,shaft)>0&&powered(a,bin)){use(bin,iron);bin.addItem(shaft);}
-        }else if(a.kind.equals("assembler")){
-            int copper=index(bin,Material.COPPER_INGOT), torch=index(bin,Material.TORCH);
-            if(copper<0||torch<0)return;
-            var out=make("lamp");
-            if(room(bin,out)==0)return;
-            if(a.limit>0){
-                int stock=0;boolean electric=false;
-                for(var slot:bin.getStorageContents())if(id(slot).equals("lamp"))stock+=slot.getAmount();
-                for(var side:BlockPositions.HORIZONTAL)if(BlockPositions.loaded(b,side,1)&&b.getRelative(side).getType()==Material.REDSTONE_BLOCK)electric=true;
-                if(b.getRelative(BlockFace.UP).getType()==Material.REDSTONE_BLOCK||
-                   b.getRelative(BlockFace.DOWN).getType()==Material.REDSTONE_BLOCK)electric=true;
-                if(!electric||Production.missing(a.limit,stock,1)==0)return;
-            }
-            for(BlockFace face:BlockPositions.HORIZONTAL){
-                if(!BlockPositions.loaded(b,face,1)||!BlockPositions.loaded(b,face,2)||!isShaft(b.getRelative(face)))continue;
-                Block other=b.getRelative(face,2);
-                Node hammer=find(other);
-                if(hammer!=null&&hammer.owner.equals(a.owner)&&hammer.kind.equals("hammer")
-                  &&other.getState() instanceof Barrel source&&powered(hammer,source.getInventory())){
-                    use(bin,copper);use(bin,torch);bin.addItem(out);return;
-                }
-            }
-        }
+    void runMachine(Node node,Block block){
+        machines.run(node,block,plugin.cfg);
     }
     void tick(){
         clock++;

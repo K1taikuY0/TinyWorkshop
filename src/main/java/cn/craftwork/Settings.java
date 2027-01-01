@@ -1,5 +1,6 @@
 package cn.craftwork;
 import cn.craftwork.rules.Crafting;
+import cn.craftwork.rules.Processing;
 import cn.craftwork.rules.Breeding;
 
 import java.io.File;
@@ -12,7 +13,7 @@ record Settings(Set<String> enabled,Set<String> worlds,boolean join,
     int limit,int wheatSeconds,int ironSeconds,int capacity,int upgrade,int maxLevel,
     int cycle,int stock,int coal,int light,int cooldown,
     double health,double damage,int rest,int timeout,int minY,int maxY,int mineralChance,
-    Breeding breeding,Map<String,Crafting.Shape> recipes) {
+    Breeding breeding,Processing processing,Map<String,Crafting.Shape> recipes) {
 
     boolean recipeEnabled(String id) {
         return Crafting.PRODUCTS.stream().anyMatch(p -> p.id().equals(id) && on(p.feature()));
@@ -44,6 +45,9 @@ record Settings(Set<String> enabled,Set<String> worlds,boolean join,
                 if(Character.isLetter(ch))keys.put(ch,y.getString(base+"keys."+ch,""));
             recipes.add(product.id(),rows,keys);
         }
+        var processing=Processing.load(
+            inputsFor(y,"hammer",Processing.DEFAULT_HAMMER),
+            inputsFor(y,"assembler",Processing.DEFAULT_ASSEMBLER),Settings::isItem);
         int minY=n(y,"mining.min-y",-2048,2048),maxY=n(y,"mining.max-y",-2048,2048);
         if(minY>maxY)throw new IllegalArgumentException("最低矿层不能高于最高矿层");
         return new Settings(Set.copyOf(enabled),Set.copyOf(y.getStringList("worlds")),y.getBoolean("show-join-tip"),
@@ -54,7 +58,17 @@ record Settings(Set<String> enabled,Set<String> worlds,boolean join,
           n(y,"industry.coal-uses",1,256),n(y,"magic.light-seconds",1,180),
           n(y,"magic.cooldown-seconds",1,60),n(y,"boss.health",5,500),
           n(y,"boss.damage",1,18),n(y,"boss.cooldown-seconds",1,3600),
-          n(y,"boss.timeout-seconds",30,600),minY,maxY,n(y,"mining.chance-percent",0,100),breeding,recipes.build());
+          n(y,"boss.timeout-seconds",30,600),minY,maxY,n(y,"mining.chance-percent",0,100),breeding,processing,recipes.build());
+    }
+    private static List<String> inputsFor(YamlConfiguration y,String id,List<String> fallback) {
+        String key="industry.inputs."+id;
+        if(y.contains("industry.inputs")&&!y.isConfigurationSection("industry.inputs"))
+            throw new IllegalArgumentException("industry.inputs 应为配方表");
+        if(!y.contains(key))return fallback;
+        var list=y.getList(key);
+        if(list==null || list.stream().anyMatch(v -> !(v instanceof String)))
+            throw new IllegalArgumentException(key+" 应为材料列表");
+        return y.getStringList(key);
     }
     static boolean isItem(String s) {
         try { Material m=Material.valueOf(s);return !m.isAir()&&m.isItem(); }

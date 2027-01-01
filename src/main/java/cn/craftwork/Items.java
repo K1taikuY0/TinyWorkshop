@@ -37,6 +37,7 @@ final class Items {
             case "tide"->"潮米";case "leaf"->"浮叶稻";case "buoy"->"浮标麦";case "firefly"->"萤叶稻";
             case "SUNFLOWER"->"向日葵";case "GLOW_BERRIES"->"发光浆果";case "KELP"->"海带";case "LILY_PAD"->"睡莲";
             case "RAW_IRON"->"粗铁";case "STICK"->"木棍";case "TORCH"->"火把";case "COPPER_INGOT"->"铜锭";
+            case "GOLD_INGOT"->"金锭";case "REDSTONE"->"红石粉";case "COAL"->"煤炭";case "CHARCOAL"->"木炭";
             case "IRON_INGOT"->"铁锭";case "BARREL"->"木桶";case "EMERALD"->"绿宝石";case "REDSTONE_BLOCK"->"红石块";
             case "meal_honey"->"蜜香餐包";case "meal_glow"->"路标餐包";case "meal_tide"->"潮米饭团";
             case "meal_leaf"->"浮叶米糕";case "meal_buoy"->"浮标餐包";case "meal_firefly"->"萤叶米糕";
@@ -54,6 +55,11 @@ final class Items {
             default->"";
         };
     }
+    static String inputs(cn.craftwork.rules.Processing.Recipe recipe) {
+        var names=new StringJoiner("、");
+        recipe.ingredients().forEach((id,n)->names.add(name(id)+(n==1?"":"×"+n)));
+        return names.toString();
+    }
     static ItemStack make(String id){return make(id,1);}
     static ItemStack make(String id,int amount){
         Material m=Crafting.isStation(id)?Material.BARREL:switch(id){
@@ -64,8 +70,8 @@ final class Items {
         String hint=switch(id){
             case "farmer"->"放下开始产麦 · 空手收货 · 潜行空手收回";
             case "miner"->"放下开始产粗铁 · 空手收货 · 潜行空手收回";
-            case "hammer"->"打开木桶，放入铁锭和煤，锻造机械主轴";
-            case "assembler"->"蒸汽锤—主轴—装配机 · 放入铜锭和火把";
+            case "hammer"->"煤或木炭供汽 · /wf industry 查当前加工原料";
+            case "assembler"->"蒸汽锤—主轴—装配机 · /wf industry 查原料";
             case "lamp"->"可直接挂起，微光杖能点亮归途";
             case "shaft"->"水平直线连接蒸汽锤与装配机";
             case "wand"->"右键方块获得夜视 · 点灯笼标记归途";

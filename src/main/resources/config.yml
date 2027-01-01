@@ -32,6 +32,10 @@ industry:
   cycle-seconds: 8
   default-stock: 8
   coal-uses: 8
+  # 一轮消耗的原版材料。重复写同一项表示多份，上限四份。锤子另用煤或木炭供汽。
+  inputs:
+    hammer: [IRON_INGOT]
+    assembler: [COPPER_INGOT, TORCH]
 
 magic:
   light-seconds: 30
@@ -76,4 +80,3 @@ recipes:
   stall:
     shape: ['E', 'B']
     keys: {E: EMERALD, B: BARREL}
-

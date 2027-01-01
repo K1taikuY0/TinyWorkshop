@@ -685,4 +685,81 @@ class OfflineTest {
         assertThrows(java.io.IOException.class,()->store.load(33));
         assertEquals(written,Files.readString(path));
     }
+
+    @Test @Order(43) void changingMachineInputsUpdatesBothGuideAndRealMultiBlock() throws Exception {
+        Path config=w.getDataFolder().toPath().resolve("config.yml");
+        String original=Files.readString(config);
+        var reader=server.addPlayer("Smith");ticks(2);
+        try {
+            Files.writeString(config,original.replace("hammer: [IRON_INGOT]","hammer: [GOLD_INGOT, GOLD_INGOT]")
+                .replace("assembler: [COPPER_INGOT, TORCH]","assembler: [REDSTONE, REDSTONE]"));
+            w.applyConfig();
+            var text=String.join("",pages(reader,"工坊手册")).replace("\n","");
+            assertTrue(text.contains("金锭×2"),text);assertTrue(text.contains("红石粉×2"),text);
+            var hammer=site();var shaft=site();var mill=site();
+            assertFalse(place(p,hammer,Material.BARREL,make("hammer")).isCancelled());
+            assertFalse(place(p,mill,Material.BARREL,make("assembler")).isCancelled());
+            var source=w.stations.find(hammer);var target=w.stations.find(mill);
+            var in=inv(hammer);var out=inv(mill);
+            in.setItem(0,ItemStack.of(Material.IRON_INGOT));
+            in.setItem(1,ItemStack.of(Material.CHARCOAL));
+            in.setItem(2,ItemStack.of(Material.GOLD_INGOT));
+            w.stations.runMachine(source,hammer);
+            assertEquals(0,source.charge);assertTrue(in.contains(Material.CHARCOAL));
+            assertTrue(in.contains(Material.GOLD_INGOT));assertFalse(in.contains(Material.IRON_BARS));
+            in.setItem(4,ItemStack.of(Material.GOLD_INGOT));
+            w.stations.runMachine(source,hammer);
+            assertFalse(in.contains(Material.GOLD_INGOT));assertTrue(in.contains(Material.IRON_INGOT));
+            assertTrue(in.contains(Material.IRON_BARS));assertEquals(7,source.charge);
+            out.setItem(0,ItemStack.of(Material.REDSTONE,3));
+            w.stations.runMachine(target,mill);
+            assertEquals(7,source.charge);assertTrue(out.contains(Material.REDSTONE,3));
+            assertFalse(place(p,shaft,Material.IRON_BARS,make("shaft")).isCancelled());
+            w.stations.runMachine(target,mill);
+            assertEquals(6,source.charge);assertEquals(1,out.getItem(0).getAmount());assertTrue(out.contains(Material.LANTERN));
+            w.stations.runMachine(target,mill);
+            assertEquals(6,source.charge);assertEquals(1,out.getItem(0).getAmount());
+        } finally { Files.writeString(config,original);w.applyConfig(); }
+    }
+
+    @Test @Order(44) void previousConfigWithoutInputsUsesOriginalRecipes(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception{
+        var config=w.getDataFolder().toPath().resolve("config.yml");
+        var legacy=new org.bukkit.configuration.file.YamlConfiguration();
+        legacy.load(config.toFile());legacy.set("industry.inputs",null);
+        var old=dir.resolve("config.yml").toFile();legacy.save(old);
+        var rules=Settings.load(old).processing();
+        assertEquals(Map.of("IRON_INGOT",1),rules.hammer().ingredients());
+        assertEquals(Map.of("COPPER_INGOT",1,"TORCH",1),rules.assembler().ingredients());
+        assertEquals(w.cfg.processing(),rules);
+    }
+
+    @Test @Order(45) void invalidInputsDoNotChangeLiveRulesOrBooks() throws Exception {
+        Path config=w.getDataFolder().toPath().resolve("config.yml");
+        String original=Files.readString(config);
+        var reader=server.addPlayer("OldVolume");ticks(2);
+        var live=w.cfg;var before=pages(reader,"工坊手册");var keys=Set.copyOf(w.active);
+        try{
+            for(String bad:List.of("[]","[COAL]","[CHARCOAL]","[AIR]","IRON_INGOT","[NOT_A_MATERIAL]","[1, IRON_INGOT]","[STICK, STICK, STICK, STICK, STICK]")){
+                Files.writeString(config,original.replace("hammer: [IRON_INGOT]","hammer: "+bad));
+                assertThrows(IllegalArgumentException.class,w::applyConfig,bad);
+                assertSame(live,w.cfg);assertEquals(before,pages(reader,"工坊手册"));assertEquals(keys,w.active);
+            }
+        } finally {Files.writeString(config,original);}
+    }
+
+    @Test @Order(46) void blockedOutputLeavesFuelAndIronExactlyWhereTheyWere(){
+        var block=site();place(p,block,Material.BARREL,make("hammer"));
+        var hammer=w.stations.find(block);
+        var storage=inv(block);
+        for(int i=0;i<storage.getSize();i++)storage.setItem(i,ItemStack.of(Material.DIRT,64));
+        storage.setItem(0,ItemStack.of(Material.COAL,3));
+        storage.setItem(1,ItemStack.of(Material.IRON_INGOT,2));
+        w.stations.runMachine(hammer,block);
+        assertEquals(0,hammer.charge);
+        assertEquals(3,storage.getItem(0).getAmount());assertEquals(2,storage.getItem(1).getAmount());
+        storage.setItem(2,null);
+        w.stations.runMachine(hammer,block);
+        assertEquals(7,hammer.charge);assertTrue(storage.contains(Material.IRON_BARS));
+        assertEquals(2,storage.getItem(0).getAmount());assertEquals(1,storage.getItem(1).getAmount());
+    }
 }
