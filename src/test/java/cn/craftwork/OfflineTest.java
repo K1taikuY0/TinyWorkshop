@@ -64,7 +64,7 @@ class OfflineTest {
         if(w==null)return;
         for(var a:w.stations.where.values()){
             if(a.kind.equals("farmer")&&a.block()!=null&&w.stations.find(a.block())==null){
-                fail("MISSING after "+info.getDisplayName()+" "+a.position+" "+Stations.pos(a.block())+" "+a.token+" "+(a.block().getState() instanceof Barrel z?z.getPersistentDataContainer().get(NODE,PersistentDataType.STRING):"no barrel"));
+                fail("MISSING after "+info.getDisplayName()+" "+a.position+" "+BlockPositions.pos(a.block())+" "+a.token+" "+(a.block().getState() instanceof Barrel z?z.getPersistentDataContainer().get(NODE,PersistentDataType.STRING):"no barrel"));
             }
         }
     }
@@ -201,8 +201,8 @@ class OfflineTest {
         assertTrue(Workshop.tagged(new ItemStack[]{make("wand"),null}));
         assertFalse(Workshop.tagged(new ItemStack[]{ItemStack.of(Material.WHEAT),null}));
         var lan=site();lan.setType(Material.LANTERN);use(p,lan,make("wand"),false);
-        assertTrue(w.magic.lights.containsKey(Stations.pos(lan)));
-        use(p,lan,make("wand"),true);assertFalse(w.magic.lights.containsKey(Stations.pos(lan)));
+        assertTrue(w.magic.lights.containsKey(BlockPositions.pos(lan)));
+        use(p,lan,make("wand"),true);assertFalse(w.magic.lights.containsKey(BlockPositions.pos(lan)));
     }
     @Test @Order(11) void reloadAndBadSettings() throws Exception {
         var path=new java.io.File(w.getDataFolder(),"config.yml").toPath();
@@ -453,10 +453,10 @@ class OfflineTest {
         var lantern=site();lantern.setType(Material.LANTERN);
         use(friend,lantern,make("wand"),false);
         w.magic.lights.clear();w.magic.restore(lantern.getChunk());
-        assertTrue(w.magic.lights.containsKey(Stations.pos(lantern)));
+        assertTrue(w.magic.lights.containsKey(BlockPositions.pos(lantern)));
         use(friend,lantern,make("wand"),true);
         w.magic.restore(lantern.getChunk());
-        assertFalse(w.magic.lights.containsKey(Stations.pos(lantern)));
+        assertFalse(w.magic.lights.containsKey(BlockPositions.pos(lantern)));
         var path=new java.io.File(w.getDataFolder(),"config.yml").toPath();
         String original=Files.readString(path);
         var stream=OfflineTest.class.getResourceAsStream("/quick.yml");
@@ -625,5 +625,64 @@ class OfflineTest {
                 assertFalse(actual.getFirst().contains("/wf recipes"));
             }
         }finally{Files.writeString(path,original);w.applyConfig();}
+    }
+
+    @Test @Order(41) void oldStationsKeepOwnerProgressAndFuel(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception{
+        var path=dir.resolve("stations.yml");
+        String position=world.getUID()+":-17:69:34";
+        var id=UUID.randomUUID();
+        var carried=UUID.randomUUID();
+        var owner=p.getUniqueId();
+        String legacy="""
+            %s:
+              owner: %s
+              kind: hammer
+              position: %s
+              product: wheat
+              level: 1
+              stock: 0
+              tick: 190001
+              charge: 7
+              limit: 0
+            %s:
+              owner: %s
+              kind: farmer
+              position: ''
+              product: honey
+              level: 4
+              stock: 43
+              tick: 190030
+              charge: 0
+              limit: 0
+            """.formatted(id,owner,position,carried,owner);
+        Files.writeString(path,legacy);
+        var store=new StationStore(path);
+        var original=store.load(0);
+        assertEquals(2,original.size());
+        store.save(original);
+        var restored=store.load(200000);
+        var hammer=restored.getFirst();var detached=restored.getLast();
+        assertEquals(id.toString(),hammer.token);assertEquals(position,hammer.position);
+        assertEquals(7,hammer.charge);assertEquals(owner,hammer.owner);
+        assertEquals(carried.toString(),detached.token);assertEquals("honey",detached.product);
+        assertEquals(4,detached.level);assertEquals(43,detached.store.count());
+        assertEquals(190030,detached.store.tick());assertTrue(detached.position.isEmpty());
+        var yaml=new org.bukkit.configuration.file.YamlConfiguration();yaml.load(path.toFile());
+        assertEquals(Set.of("owner","kind","position","product","level","stock","tick","charge","limit"),
+            Objects.requireNonNull(yaml.getConfigurationSection(id.toString())).getKeys(false));
+    }
+    @Test @Order(42) void badStationCoordinatesFailBeforeReplacingData(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception{
+        Path path=dir.resolve("stations.yml");StationStore store=new StationStore(path);
+        assertTrue(store.load(500).isEmpty());
+        String bad=UUID.randomUUID()+":\n  owner: "+p.getUniqueId()+"\n  kind: hammer\n  position: garbage\n";
+        Files.writeString(path,bad);
+        assertThrows(java.io.IOException.class,()->store.load(1000));
+        assertEquals(bad,Files.readString(path));
+        var one=new Stations.Node("miner",p.getUniqueId(),12);
+        var two=new Stations.Node("farmer",friend.getUniqueId(),13);
+        one.position=two.position=world.getUID()+":1:2:3";
+        store.save(List.of(one,two));String written=Files.readString(path);
+        assertThrows(java.io.IOException.class,()->store.load(33));
+        assertEquals(written,Files.readString(path));
     }
 }

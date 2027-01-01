@@ -24,7 +24,7 @@ final class HarvestBoss implements Listener {
         final long end;
         long stun,ready;
         Fight(Husk z,Block pole,long end,UUID owner){
-            center=pole.getLocation().clone().add(.5,0,.5);mob=z;key=Stations.pos(pole);this.end=end;
+            center=pole.getLocation().clone().add(.5,0,.5);mob=z;key=BlockPositions.pos(pole);this.end=end;
             involved.add(owner);
         }
         boolean near(Player p){
@@ -38,15 +38,15 @@ final class HarvestBoss implements Listener {
             b.getRelative(0,-1,0).getType()!=Material.HAY_BLOCK||!plain(hand,Material.WHEAT))return false;
         long now=System.currentTimeMillis();
         if(p.getWorld().getDifficulty()==Difficulty.PEACEFUL){msg(p,"和平难度下不开启首领战");return true;}
-        if(fights.size()>=4||rest.getOrDefault(Stations.pos(b),0L)>now||players.getOrDefault(p.getUniqueId(),0L)>now){
+        if(fights.size()>=4||rest.getOrDefault(BlockPositions.pos(b),0L)>now||players.getOrDefault(p.getUniqueId(),0L)>now){
             tip(p,"南瓜大王还在休息，稍后再来");return true;
         }
         for(var f:fights.values())if(f.center.getWorld().equals(b.getWorld())&&f.center.distanceSquared(b.getLocation())<48*48){
             tip(p,"附近正在挑战，可以直接加入");return true;
         }
         Block spawn=null;
-        for(var side:Stations.SIDE){
-            if(!Stations.safe(b,side,5))continue;
+        for(var side:BlockPositions.HORIZONTAL){
+            if(!BlockPositions.loaded(b,side,5))continue;
             Block pos=b.getRelative(side,5).getRelative(0,-1,0);
             if(pos.getRelative(0,-1,0).getType().isSolid()&&pos.getType().isAir()&&pos.getRelative(0,1,0).getType().isAir()
                 &&pos.getRelative(0,2,0).getType().isAir()){

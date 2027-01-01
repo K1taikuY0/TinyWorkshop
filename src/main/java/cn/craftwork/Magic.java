@@ -43,9 +43,9 @@ final class Magic implements Listener {
                 var pd=block.getChunk().getPersistentDataContainer();
                 var k=at("beacon",block);
                 if(p.isSneaking()){
-                    pd.remove(k);lights.remove(Stations.pos(block));tip(p,"已解除引路标记");
+                    pd.remove(k);lights.remove(BlockPositions.pos(block));tip(p,"已解除引路标记");
                 }else{
-                    pd.set(k,PersistentDataType.BYTE,(byte)1);lights.put(Stations.pos(block),block);
+                    pd.set(k,PersistentDataType.BYTE,(byte)1);lights.put(BlockPositions.pos(block),block);
                     tip(p,"已设为引路灯 · 走近或在旁边摇铃试试");
                 }
             }else{
@@ -93,7 +93,7 @@ final class Magic implements Listener {
             if(!key.getNamespace().equals("tinyworkshop")||!key.getKey().startsWith("beacon_"))continue;
             String[] xyz=key.getKey().split("_");
             Block b=chunk.getBlock(Integer.parseInt(xyz[1]),Integer.parseInt(xyz[2]),Integer.parseInt(xyz[3]));
-            if(lantern(b))lights.put(Stations.pos(b),b);
+            if(lantern(b))lights.put(BlockPositions.pos(b),b);
         }
     }
     @EventHandler public void load(org.bukkit.event.world.ChunkLoadEvent e){if(!e.isNewChunk())restore(e.getChunk());}
@@ -104,13 +104,13 @@ final class Magic implements Listener {
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
     public void breakLight(BlockBreakEvent e){
         Block b=e.getBlock();
-        if(lantern(b)){b.getChunk().getPersistentDataContainer().remove(at("beacon",b));lights.remove(Stations.pos(b));}
+        if(lantern(b)){b.getChunk().getPersistentDataContainer().remove(at("beacon",b));lights.remove(BlockPositions.pos(b));}
     }
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
     public void newLight(BlockPlaceEvent e){
         if(lantern(e.getBlockPlaced())&&e.canBuild()){
             var b=e.getBlockPlaced();
-            b.getChunk().getPersistentDataContainer().remove(at("beacon",b));lights.remove(Stations.pos(b));
+            b.getChunk().getPersistentDataContainer().remove(at("beacon",b));lights.remove(BlockPositions.pos(b));
         }
     }
     static void flash(Block b,int n){

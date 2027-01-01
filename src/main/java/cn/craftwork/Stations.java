@@ -4,11 +4,9 @@ import cn.craftwork.rules.Breeding;
 import cn.craftwork.rules.Production;
 
 import java.io.*;
-import java.nio.file.*;
 import java.util.*;
 import org.bukkit.*;
 import org.bukkit.block.*;
-import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.*;
 import org.bukkit.event.*;
 import org.bukkit.event.block.*;
@@ -21,16 +19,14 @@ import static cn.craftwork.Items.*;
 
 final class Stations implements Listener {
     final Workshop plugin;
-    final File db;
+    final StationStore db;
     final Map<String,Node> all=new LinkedHashMap<>();
     final Map<String,Node> where=new HashMap<>();
     final Map<String,ArmorStand> models=new HashMap<>();
     final Map<UUID,Long> bought=new HashMap<>();
     static final NamespacedKey LINK=key("storage");
-    static final BlockFace[] SIDE={BlockFace.NORTH,BlockFace.SOUTH,BlockFace.WEST,BlockFace.EAST};
     boolean dirty;
     long clock;
-    static String pos(Block b){return b.getWorld().getUID()+":"+b.getX()+":"+b.getY()+":"+b.getZ();}
     static boolean helper(String id){return id.equals("farmer")||id.equals("miner");}
     static final class Node {
         String token,kind,product,position;
@@ -72,42 +68,21 @@ final class Stations implements Listener {
     }
     static String label(String s){return s.equals("iron")?"粗铁":name(s);}
     Stations(Workshop w) throws Exception {
-        plugin=w;db=new File(w.getDataFolder(),"stations.yml");
-        read();
-    }
-    void read() throws Exception {
-        if(!db.exists())return;
-        var data=new YamlConfiguration();data.load(db);
-        for(String t:data.getKeys(false)) {
-            String s=t+".";
-            var a=new Node(data.getString(s+"kind"),UUID.fromString(data.getString(s+"owner")),0);
-            a.token=t;a.position=data.getString(s+"position","");a.product=data.getString(s+"product",a.product);
-            a.level=data.getInt(s+"level",1);a.limit=data.getInt(s+"limit",0);
-            a.charge=data.getInt(s+"charge",0);a.store=new Production.Stock(data.getInt(s+"stock",0),data.getLong(s+"tick",System.currentTimeMillis()));
-            if(!Crafting.isStation(a.kind)||a.level<1||a.store.count()<0||a.store.count()>512||(!a.product.equals("iron")&&!Breeding.CROPS.contains(a.product)))
-                throw new IOException("无效工位记录 "+t);
-            if(!a.position.isEmpty()){
-                if(!a.position.matches("[0-9a-f-]{36}:-?[0-9]+:-?[0-9]+:-?[0-9]+")||where.put(a.position,a)!=null)throw new IOException("工位坐标冲突 "+t);
-            }
-            all.put(t,a);
+        plugin=w;
+        db=new StationStore(w.getDataFolder().toPath().resolve("stations.yml"));
+        for(var node:db.load(System.currentTimeMillis())){
+            all.put(node.token,node);
+            if(!node.position.isEmpty())where.put(node.position,node);
         }
     }
     void save(){
         if(!dirty)return;
-        var cfg=new YamlConfiguration();
-        for(Node a:all.values()){
-            String s=a.token+".";
-            cfg.set(s+"owner",a.owner.toString());cfg.set(s+"kind",a.kind);cfg.set(s+"position",a.position);
-            cfg.set(s+"product",a.product);cfg.set(s+"level",a.level);cfg.set(s+"stock",a.store.count());
-            cfg.set(s+"tick",a.store.tick());cfg.set(s+"charge",a.charge);cfg.set(s+"limit",a.limit);
-        }
         try {
-            var temp=db.toPath().resolveSibling("stations.tmp");
-            Files.writeString(temp,cfg.saveToString());
-            try{Files.move(temp,db.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);}
-            catch(AtomicMoveNotSupportedException ex){Files.move(temp,db.toPath(),StandardCopyOption.REPLACE_EXISTING);}
+            db.save(all.values());
             dirty=false;
-        }catch(IOException ex){plugin.getLogger().severe("工位保存失败，稍后重试 "+ex);}
+        } catch(IOException ex){
+            plugin.getLogger().severe("工位保存失败，稍后重试 "+ex);
+        }
     }
     void changed(){dirty=true;save();}
     void removeModel(Node a){
@@ -170,7 +145,7 @@ final class Stations implements Listener {
                 }
             }
         }
-        if(where.containsKey(pos(e.getBlock()))){e.setCancelled(true);tip(p,"这里已有工位记录，请联系管理");}
+        if(where.containsKey(BlockPositions.pos(e.getBlock()))){e.setCancelled(true);tip(p,"这里已有工位记录，请联系管理");}
     }
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
     public void place(BlockPlaceEvent e) {
@@ -188,7 +163,7 @@ final class Stations implements Listener {
         var token=it.getPersistentDataContainer().get(LINK,PersistentDataType.STRING);
         Node a=token==null?new Node(id,e.getPlayer().getUniqueId(),now):all.get(token);
         if(a==null)return;
-        a.position=pos(b);a.store=new Production.Stock(a.store.count(),now);
+        a.position=BlockPositions.pos(b);a.store=new Production.Stock(a.store.count(),now);
         barrel.getPersistentDataContainer().set(NODE,PersistentDataType.STRING,a.token);
         barrel.update(false,false);
         all.put(a.token,a);where.put(a.position,a);changed();
@@ -201,7 +176,7 @@ final class Stations implements Listener {
     }
     Node find(Block b) {
         if(b==null||b.getType()!=Material.BARREL)return null;
-        Node a=where.get(pos(b));
+        Node a=where.get(BlockPositions.pos(b));
         if(a==null)return null;
         if(b.getState() instanceof Barrel barrel&&a.token.equals(barrel.getPersistentDataContainer().get(NODE,PersistentDataType.STRING)))return a;
         return null;
@@ -358,9 +333,6 @@ final class Stations implements Listener {
         }
         hammer.charge--;dirty=true;return true;
     }
-    static boolean safe(Block b,BlockFace face,int distance) {
-        return b.getWorld().isChunkLoaded((b.getX()+face.getModX()*distance)>>4,(b.getZ()+face.getModZ()*distance)>>4);
-    }
     void runMachine(Node a,Block b) {
         if(!(b.getState() instanceof Barrel barrel))return;
         var bin=barrel.getInventory();
@@ -377,13 +349,13 @@ final class Stations implements Listener {
             if(a.limit>0){
                 int stock=0;boolean electric=false;
                 for(var slot:bin.getStorageContents())if(id(slot).equals("lamp"))stock+=slot.getAmount();
-                for(var side:SIDE)if(safe(b,side,1)&&b.getRelative(side).getType()==Material.REDSTONE_BLOCK)electric=true;
+                for(var side:BlockPositions.HORIZONTAL)if(BlockPositions.loaded(b,side,1)&&b.getRelative(side).getType()==Material.REDSTONE_BLOCK)electric=true;
                 if(b.getRelative(BlockFace.UP).getType()==Material.REDSTONE_BLOCK||
                    b.getRelative(BlockFace.DOWN).getType()==Material.REDSTONE_BLOCK)electric=true;
                 if(!electric||Production.missing(a.limit,stock,1)==0)return;
             }
-            for(BlockFace face:SIDE){
-                if(!safe(b,face,1)||!safe(b,face,2)||!isShaft(b.getRelative(face)))continue;
+            for(BlockFace face:BlockPositions.HORIZONTAL){
+                if(!BlockPositions.loaded(b,face,1)||!BlockPositions.loaded(b,face,2)||!isShaft(b.getRelative(face)))continue;
                 Block other=b.getRelative(face,2);
                 Node hammer=find(other);
                 if(hammer!=null&&hammer.owner.equals(a.owner)&&hammer.kind.equals("hammer")
