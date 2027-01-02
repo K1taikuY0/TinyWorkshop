@@ -1,6 +1,6 @@
 # 轻工坊 TinyWorkshop 0.4.0
 
-面向朋友服的原版客户端玩法插件。目标环境为 Paper 26.3、Java 25。下载 [服主包和面板试玩](https://github.com/K1taikuY0/TinyWorkshop/releases/tag/v0.4.0)，查阅 [逐版报告与物品表](CHANGELOG.md)、[安装、升级和回退](试玩说明.txt)、[美术交接](docs/美术接口.md)。
+面向朋友服的原版客户端玩法插件。目标环境为 Paper 26.3、Java 25。下载 [服主包和面板试玩](https://github.com/K1taikuY0/TinyWorkshop/releases/tag/v0.4.0)，查阅 [一图上手](docs/quickstart-0.4.0.png)、[逐版报告与物品表](CHANGELOG.md)、[安装、升级和回退](试玩说明.txt)、[美术交接](docs/美术接口.md)。
 
 ## 进服先做三件事
 
@@ -23,6 +23,13 @@
 每套另补到 8 份普通熟食或面包。背包和柜里装不下的都留在原处。要自动化，可以搭两台装配机接入同一柜子，也可以在柜顶用微光杖标记一盏灯笼、柜旁点燃营火，用指南针开启萤火灶。
 
 输入 `/wf camp` 查看两组扩建任务，完成任意一组自动增加一名小人。**安家**要让柜子收到小人产物，再钓到鱼或收获杂交作物。**远行**要让连柜装配机或萤火灶出货，再击败任一首领。默认 3 名，最多 5 名，顺序自由。
+
+<details>
+<summary>展开查看营地摆法图</summary>
+
+<img src="docs/quickstart-0.4.0.png" width="660" alt="补给柜配方、双装配机生产线、萤火灶与营地扩建的图示">
+
+</details>
 
 ## 按自己想玩的路线发展
 
