@@ -103,6 +103,8 @@ def run():
         for folder in sorted((BASE/'modules').iterdir()):
             if (folder/'src/main/resources/plugin.yml').is_file():
                 jars.append(plugin(folder,os.pathsep.join([str(core),api])))
+        if any(jar.stem.rsplit('-',1)[-1]!=core.stem.rsplit('-',1)[-1] for jar in jars):
+            raise SystemExit("Module versions must match the core")
         if a.test:
             testlibs=stage/'testlib';testlibs.mkdir()
             for group,name,v,sha in TEST_LIBS:
@@ -122,6 +124,19 @@ def run():
             shutil.copyfile(stage/'panels.json',BUILD/'panels.json')
         plugins=BUILD/'plugins'
         plugins.mkdir(exist_ok=True)
+        # Never ship duplicate plugin versions after rebuilding across a release.
+        # Only archive generated names for the six modules in this successful build.
+        for jar in jars:
+            stem=jar.stem.rsplit('-',1)[0]
+            for old in plugins.glob(stem+'-*.jar'):
+                if old.name==jar.name or old.is_symlink() or not old.is_file():continue
+                if not re.fullmatch(re.escape(stem)+r'-\d+\.\d+\.\d+\.jar',old.name):continue
+                archive=BUILD/'previous'/hashlib.sha256(old.read_bytes()).hexdigest()
+                archive.mkdir(parents=True,exist_ok=True)
+                target=archive/old.name
+                if target.exists() and target.read_bytes()!=old.read_bytes():
+                    raise SystemExit("Archive mismatch: "+str(target))
+                old.replace(target)
         with zipfile.ZipFile(BUILD/('TinyWorkshop-'+core.stem.split('-')[-1]+'-plugins.zip'),'w') as bundle:
             for jar in jars:
                 shutil.copyfile(jar,plugins/jar.name)

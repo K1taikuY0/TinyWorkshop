@@ -38,7 +38,10 @@ public final class Items {
             }
         }catch(IllegalArgumentException ignored){}
         return switch(id){
-            case "sigil"->"微光印记";
+            case "sigil"->"微光印记";case "depot"->"补给柜";case "plume"->"林风羽";
+            case "COOKED_COD"->"熟鳕鱼";case "COOKED_SALMON"->"熟鲑鱼";case "COOKED_BEEF"->"牛排";
+            case "COOKED_PORKCHOP"->"熟猪排";case "COOKED_MUTTON"->"熟羊肉";case "COOKED_CHICKEN"->"熟鸡肉";
+            case "BAKED_POTATO"->"烤马铃薯";case "BREAD"->"面包";case "SWEET_BERRIES"->"甜浆果";
             case "DIAMOND"->"钻石";case "HAY_BLOCK"->"干草捆";case "COAL_BLOCK"->"煤炭块";
             case "IRON_BLOCK"->"铁块";case "GOLD_BLOCK"->"金块";case "RAW_IRON_BLOCK"->"粗铁块";
             case "RAW_COPPER_BLOCK"->"粗铜块";case "RAW_GOLD_BLOCK"->"粗金块";case "COPPER_BLOCK"->"铜块";
@@ -86,8 +89,8 @@ public final class Items {
             var it=Helpers.item(Helpers.job(id),Helpers.Style.BASIC);
             it.setAmount(amount);return it;
         }
-        Material m=Crafting.isStation(id)?Material.BARREL:switch(id){
-            case "sigil"->Material.AMETHYST_SHARD;
+        Material m=Helpers.station(id)?Material.BARREL:switch(id){
+            case "sigil"->Material.AMETHYST_SHARD;case "plume"->Material.FEATHER;
             case "lamp"->Material.LANTERN;case "wand"->Material.BLAZE_ROD;case "magnet"->Material.FLINT;
             case "ember"->Material.BLAZE_POWDER;case "shell"->Material.NAUTILUS_SHELL;
             case "shaft"->Material.IRON_BARS;case "crown"->Material.CARVED_PUMPKIN;
@@ -98,6 +101,8 @@ public final class Items {
             case "miner"->"放下开始产粗铁 · 空手收货 · 潜行空手收回";
             case "hammer"->"煤或木炭供汽 · /wf industry 查当前加工原料";
             case "assembler"->"蒸汽锤—主轴—装配机 · /wf industry 查原料";
+            case "depot"->"收取八格内自己的小人产物 · 指南针右键补给";
+            case "plume"->"右键让八格内的伙伴缓降 60 秒 · 冷却 120 秒";
             case "sigil"->"微光路线 · 可做进阶小人、守夜头盔和风行靴";
             case "lamp"->"可直接挂起，微光杖能点亮归途";
             case "shaft"->"水平直线连接蒸汽锤与装配机";

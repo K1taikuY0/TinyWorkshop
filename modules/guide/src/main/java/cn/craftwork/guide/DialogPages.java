@@ -86,8 +86,8 @@ final class DialogPages implements Listener {
         if(!tile.clickable())return true;
         if(tile.model().equals("menu_inscribe")||tile.model().startsWith("menu_bind_")||tile.model().equals("menu_install"))return true;
         return switch(tile.model()){
-            case "menu_machine_status","menu_collect_one","menu_offer","menu_upgrade","menu_buy","menu_summon_pumpkin",
-                 "menu_summon_forge_boss","menu_summon_tide_boss","menu_station_wheat","menu_station_raw_iron"->true;
+            case "menu_connect","menu_stove","menu_machine_status","menu_collect_one","menu_offer","menu_upgrade","menu_buy","menu_summon_pumpkin",
+                 "menu_summon_forge_boss","menu_summon_tide_boss","menu_summon_grove_boss","menu_station_wheat","menu_station_raw_iron"->true;
             default->tile.model().startsWith("menu_station_")
                 ||tile.model().startsWith("menu_goal_")&&tile.slot()==4;
         };

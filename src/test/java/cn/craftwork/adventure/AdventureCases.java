@@ -158,4 +158,31 @@ public final class AdventureCases {
         assertTrue(adventure.boss.fights.isEmpty());assertTrue(f.bar.getPlayers().isEmpty());
         assertFalse(who.getPersistentDataContainer().has(key("first_win")));
     }
+    public static void grove(){
+        var owner=server.addPlayer("GrovePath");var pal=server.addPlayer("Sapling");var observer=server.addPlayer("Bee");ticks(2);
+        var f=summon(owner,HarvestBoss.Kind.GROVE,1152);
+        try{
+            assertTrue(f.mob instanceof Vindicator);
+            assertFalse(((Vindicator)f.mob).isCanJoinRaid());
+            pal.teleport(f.center.clone().add(6,-1,0));pal.setGameMode(GameMode.SURVIVAL);
+            observer.teleport(pal.getLocation());observer.setGameMode(GameMode.SURVIVAL);
+            f.involved.add(pal.getUniqueId());
+            var safe=owner.getHealth();var outside=pal.getHealth();var bystander=observer.getHealth();
+            f.ready=1;adventure.boss.tick();assertNotNull(f.strike);
+            assertTrue(f.bar.getTitle().contains("绿圈"));assertFalse(f.mob.hasAI());
+            assertEquals(f.center.getBlockX(),f.strike.getBlockX());
+            f.impact=1;adventure.boss.tick();
+            assertEquals(safe,owner.getHealth());assertTrue(pal.getHealth()<outside);assertEquals(bystander,observer.getHealth());
+            assertTrue(f.stun>0);assertTrue(f.mob.isGlowing());
+            win(owner,f);assertTrue(w.done(owner,"grove_boss"));assertFalse(w.done(observer,"grove_boss"));
+            var plume=find(owner,"plume");assertNotNull(plume);assertNotNull(find(pal,"plume"));
+            use(owner,null,plume,false);assertTrue(pal.hasPotionEffect(PotionEffectType.SLOW_FALLING));
+            pal.removePotionEffect(PotionEffectType.SLOW_FALLING);
+            use(owner,null,plume,false);assertFalse(pal.hasPotionEffect(PotionEffectType.SLOW_FALLING));
+            adventure.boss.rest.clear();adventure.boss.players.clear();
+            var repeat=summon(owner,HarvestBoss.Kind.GROVE,1152);win(owner,repeat);
+            assertEquals(2,Backpack.vanilla(Material.GLOW_BERRIES,1).have(owner));
+        }finally{adventure.boss.close();}
+    }
+
 }

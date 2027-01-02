@@ -363,7 +363,7 @@ public final class IndustryCases {
             assertEquals(3,a.store.count());assertEquals(style.capacity(w.cfg),a.capacity(w.cfg));
             assertEquals(job.output(),produce(a.product,1).getType());all.add(a);
         }
-        store.save(all);var read=store.load(now);assertEquals(115,read.size());
+        store.save(all);var read=store.load(now);assertEquals(131,read.size());
         for(i=0;i<all.size();i++){
             var orig=all.get(i);var copy=read.get(i);
             assertEquals(orig.style,copy.style);assertEquals(orig.product,copy.product);assertEquals(orig.owner,copy.owner);

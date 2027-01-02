@@ -19,6 +19,7 @@ public class MagicPlugin extends WorkshopModule implements Listener {
         for(var world:Bukkit.getWorlds())for(var c:world.getLoadedChunks())magic.restore(c);
     }
     protected void pulse(long tick){magic.tick();if(tick%4==0)spells.pulse();}
+    @Override protected boolean markedLight(Block b){return spells.marked(b);}
     @Override protected boolean inspect(Player p,Block b){
         if(!core.on("magic"))return false;
         var panel=core.panel().orElse(null);if(panel==null)return false;

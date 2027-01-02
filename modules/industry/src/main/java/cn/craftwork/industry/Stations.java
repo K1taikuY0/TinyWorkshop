@@ -23,6 +23,7 @@ final class Stations implements Listener {
     final Workshop plugin;
     final StationStore db;
     final MachineRunner machines=new MachineRunner(this);
+    final Depots depots=new Depots(this);
     final Map<String,Node> all=new LinkedHashMap<>();
     final Map<String,Node> where=new HashMap<>();
     final Map<String,ArmorStand> models=new HashMap<>();
@@ -35,6 +36,9 @@ final class Stations implements Listener {
         String token,kind,product,position;
         UUID owner;
         int level=1,charge=0,limit=0;
+        String supply="";
+        boolean paused,stove;
+        int reserve,cursor;
         Production.Stock store;
         Assembly plan=Assembly.LAMP;
         Helpers.Style style=Helpers.Style.BASIC;
@@ -130,7 +134,7 @@ final class Stations implements Listener {
             var job=Helpers.job(a.kind);
             eq.setItemInMainHand(ItemStack.of(switch(job.family()){
                 case CROP->Material.WOODEN_HOE;case ORE->Material.STONE_PICKAXE;
-                case ANIMAL->Material.SHEARS;case MONSTER->Material.IRON_SWORD;}));
+                case WATER->Material.FISHING_ROD;case ANIMAL->Material.SHEARS;case MONSTER->Material.IRON_SWORD;}));
             eq.setItemInOffHand(ItemStack.of(job.output()));
         });
         models.put(a.token,stand);
@@ -154,7 +158,7 @@ final class Stations implements Listener {
         var p=e.getPlayer();
         if(helper(id)){
             long used=where.values().stream().filter(a->a.mine(p)&&helper(a.kind)).count();
-            if(used>=plugin.cfg.limit()){e.setCancelled(true);tip(p,"小人名额已满，空手潜行右键收回一个");return;}
+            if(used>=Camp.slots(plugin,p)){e.setCancelled(true);tip(p,"小人已满 · 潜行空手收回，或 /wf camp 扩建");return;}
             var link=it.getPersistentDataContainer().get(LINK,PersistentDataType.STRING);
             if(link!=null){
                 Node a=all.get(link);
@@ -189,6 +193,7 @@ final class Stations implements Listener {
         all.put(a.token,a);where.put(a.position,a);changed();
         if(helper(id))plugin.achieve(e.getPlayer(),"helper");
         msg(e.getPlayer(),helper(id)?a.title()+"开工 · 每 "+Helpers.duration(a.period(plugin.cfg))+" 一份。指南针右键管理。":switch(id){
+            case "depot"->"自动收取八格内自己的小人产物。空手开柜，指南针右键管理。";
             case "hammer"->"放入"+inputs(plugin.cfg.processing().hammer())+"，用煤或木炭锻主轴。";
             case "assembler"->"用主轴连接蒸汽锤，指南针右键选产品。默认生产铜矿灯。";
             default->"左上格放商品，其他格留给收款。每件售价 1 颗绿宝石。";
@@ -221,7 +226,8 @@ final class Stations implements Listener {
                 a.limit=a.limit==0?plugin.cfg.stock():0;
                 changed();tip(p,a.limit==0?"已取消常备数量":"常备 "+a.limit+" 盏 · 把红石块放在装配机旁");return true;
             }
-            if(hand.getType().isAir()&&!a.kind.equals("stall"))tip(p,machines.status(a,b,plugin.cfg));
+            if(hand.getType().isAir()&&!a.kind.equals("stall"))
+                tip(p,a.kind.equals("depot")?depots.status(a):machines.status(a,b,plugin.cfg));
             return false;
         }
         if(!plugin.cfg.on("helpers")){tip(p,"小人暂停中，可空手潜行收回");return true;}
@@ -373,6 +379,10 @@ final class Stations implements Listener {
                 long wait=Math.max(1,(a.period(plugin.cfg)-Math.max(0,now-stock.tick())+999)/1000);
                 state=label(a.product)+" "+stock.count()+"/"+a.capacity(plugin.cfg)+" · Lv."+a.level;
                 hint=paused?"暂停生产":stock.count()>=a.capacity(plugin.cfg)?"仓库已满 · 请收货":"下份约 "+wait+" 秒";
+            }else if(a.kind.equals("depot")){
+                icon=Material.BARREL;
+                state=b==null?"区块未加载 · 暂停":find(b)!=a?"找不到补给柜":depots.status(a);
+                hint=(a.stove?"萤火灶 · ":"")+"指南针右键管理和补给";
             }else if(a.kind.equals("stall")){
                 icon=Material.EMERALD;
                 state="小摊 · 每件 1 颗绿宝石";
@@ -380,7 +390,7 @@ final class Stations implements Listener {
             }else{
                 icon=a.kind.equals("hammer")?Material.ANVIL:Material.PISTON;
                 state=b==null?"区块未加载 · 暂停":find(b)!=a?"找不到对应工位":machines.status(a,b,plugin.cfg);
-                hint=a.kind.equals("hammer")?"剩余蒸汽 "+a.charge+" 次":a.limit>0?"常备 "+a.limit+" 盏":"正在装配 · "+a.plan.label();
+                hint=a.kind.equals("hammer")?"剩余蒸汽 "+a.charge+" 次":a.limit>0?(a.plan==Assembly.LAMP?"常备 "+a.limit+" 盏":a.plan.label()+" · 上限 "+a.limit):"正在装配 · "+a.plan.label();
             }
             rows.add(new WorkshopView.Entry(icon,a.title(),location,state,hint));
         }
@@ -413,8 +423,9 @@ final class Stations implements Listener {
         if(clock%60==0){save();bought.values().removeIf(t->t<System.currentTimeMillis()-1000L);}
         boolean run=clock%plugin.cfg.cycle()==0;
         if(!run&&clock%5!=1)return;
+        if(run&&plugin.on("supply"))depots.pulse();
         for(var a:List.copyOf(where.values())){
-            if(a.kind.equals("stall")||(!helper(a.kind)&&!run))continue;
+            if(a.kind.equals("stall")||a.kind.equals("depot")||(!helper(a.kind)&&!run))continue;
             Block b=a.block();
             if(b==null||!plugin.cfg.in(b.getWorld())||find(b)!=a){removeModel(a);continue;}
             if(helper(a.kind)){

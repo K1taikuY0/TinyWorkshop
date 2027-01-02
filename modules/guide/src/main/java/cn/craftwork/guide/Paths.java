@@ -35,6 +35,10 @@ public final class Paths {
             "在小人页选择机械主轴或微光印记","直接制作，或用指南针给已有小人安装","主轴缩短间隔，印记翻倍仓库，一件就够"),
           new Step("compact","helpers","helpers",Material.HAY_BLOCK,"把材料压成块","",
             "在背包放 9 份普通小麦或煤炭","小人页打开背包压块，选材料确认","每 9 份压成一块，随时可拆"),
+          new Step("depot_delivery","helpers","supply",Material.BARREL,"柜里自动收货","",
+            "木桶配主轴或印记，制成补给柜","放在自己的小人八格以内，等它产出","柜内收到第一份货，开启营地扩建进度"),
+          new Step("ready","helpers","supply",Material.TORCH,"出门前补给","",
+            "把火把、箭、火箭或普通熟食放入补给柜","拿指南针右键补给柜，点出行方案","取到一件补给即完成，只补背包差额"),
           new Step("cross","farm","farm",Material.SUNFLOWER,"培育第一粒种子","",
             "田里留一株成熟小麦","手拿"+name(one.hand())+"，潜行右键小麦","得到"+name(one.result())+"种子"),
           new Step("harvest","farm","farm",Material.WHEAT,"首收新品种","",
@@ -43,6 +47,10 @@ public final class Paths {
             "摆一个空炼药锅，无需水和火","手拿新品种收成右键空锅","不同收成有各自的料理效果"),
           new Step("replant","farm","farm",Material.IRON_HOE,"让作物自动补种","",
             "拿一把锄头，不要潜行","打掉一株成熟的胡萝卜或马铃薯","留一份原地补种，潜行可清田"),
+          new Step("fishing","farm","farm",Material.FISHING_ROD,"钓起一条鱼","",
+            "带上钓竿，在水边抛竿","浮标下沉时收竿，钓到任一种原版鱼","鱼可制作水产小人，也能推进营地扩建"),
+          new Step("field_meal","farm","farm",Material.COOKED_COD,"带一份远行料理","",
+            "收成一份潮米，再烤熟一条鳕鱼","指南针点空炼药锅，选远行料理","制作任一种便当即完成"),
           new Step("rare","farm","farm",Material.GLOW_INK_SAC,"收获稀有品种","",
             "杂交图鉴中找到浮标麦或萤叶稻","种下其中一种并亲手收获","交换田间和手中亲本，结果会不同"),
           new Step("lamp","industry","industry",Material.LANTERN,"手作第一盏灯","lamp",
@@ -57,6 +65,8 @@ public final class Paths {
             "拿铜矿灯右键装配机，贴红石块","让库存低于 "+c.stock()+" 盏，备好原料","自动补出一盏就完成"),
           new Step("supplies","industry","industry",Material.PAPER,"批量制作物资","assembler",
             "用指南针打开接好动力的装配机","选择纸张并放入 3 根甘蔗，或选其他物资","装配任意一批日常物资就完成"),
+          new Step("linked_batch","industry","industry",Material.CHEST,"接入补给柜","assembler",
+            "放好生产线，把补给柜放在装配机八格内","指南针点装配机接入柜子，柜里放原料","自动完成一批，成品回到柜中"),
           new Step("glow","magic","magic",Material.BLAZE_ROD,"点亮矿洞","wand",
             "主手拿微光杖","对着空气右键","获得 "+c.light()+" 秒夜视"),
           new Step("mark","magic","magic",Material.SOUL_LANTERN,"标记一盏路灯","wand",
@@ -69,6 +79,8 @@ public final class Paths {
             "三盏灯笼相隔至多八格，逐盏标记","在第一盏五格内放钟并敲响","铃声传过至少三盏时完成"),
           new Step("ward","magic","magic",Material.AMETHYST_SHARD,"搭起守夜灯阵","wand",
             "营火东南西北各隔一格放灯笼","逐盏用杖标记，再拿杖右键营火","范围夜视和恢复，并解锁随身工作台"),
+          new Step("stove","magic","magic",Material.CAMPFIRE,"点起萤火灶","wand",
+            "柜顶灯笼用杖标记，柜旁点燃营火","放入生鳕鱼，指南针点柜子开启萤火灶","烤出第一份食物，自动补到每种 16 份"),
           new Step("prospect","adventure","mining",Material.IRON_PICKAXE,"改装寻脉镐","",
             "Y="+c.minY()+" 至 "+c.maxY()+" 挖铁找磁铁矿","主手拿镐，副手放矿，潜行点工作台","再潜行右键石头探矿"),
           new Step("pumpkin","adventure","boss",Material.CARVED_PUMPKIN,"南瓜大王","",
@@ -77,11 +89,16 @@ public final class Paths {
             "铜块上放高炉，拿煤潜行右键高炉","蓄力时离开红圈，等它过热再打","首胜炉心火种 · 范围急迫"),
           new Step("tide_boss","adventure","boss",Material.NAUTILUS_SHELL,"回声潜王","",
             "海晶石上放钟，拿海带潜行右键钟","等它靠近钟，空手敲钟震晕它","首胜回声螺 · 范围水下呼吸"),
+          new Step("grove_boss","adventure","boss",Material.FLOWERING_AZALEA,"林冠守卫","",
+            "苔藓块上种盛开的杜鹃花丛","拿甜浆果潜行右键花丛，倒计时回到树荫里","首胜林风羽 · 范围缓降"),
           new Step("pig","farm","animals",Material.CARROT,"培育小猪","",
             "用胡萝卜给两只成年猪配对","幼崽出生后拿钟右键查看特长","寻菌与随铃有机会同时保留"),
           new Step("trade","helpers","trade",Material.EMERALD,"和朋友做一笔交易","stall",
             "让朋友把商品放在小摊左上角","你手持绿宝石潜行右键他的摊位","每颗绿宝石换一件，买家完成"));
         return all.stream().filter(s->core.on(s.feature))
+          .filter(s->!s.id.equals("depot_delivery")||core.on("helpers"))
+          .filter(s->!s.id.equals("linked_batch")&&!s.id.equals("stove")||core.on("supply"))
+          .filter(s->!s.feature.equals("supply")||core.on("industry")||core.on("magic"))
           .filter(s->!s.id.equals("switch")||core.on("helpers"))
           .filter(s->!s.id.equals("enhance")||core.on("industry")||core.on("magic"))
           .filter(s->!s.id.equals("upgrade")||c.maxLevel()>1)

@@ -67,7 +67,37 @@ final class FieldPanels {
                     kitchen(panel,p,b);
                 }));
         }
+        actions.add(new Panel.Button(22,Material.COOKED_COD,"field_meals","远行料理 · 三种",List.of("一道收成搭配一份熟食"),()->fieldMeals(panel,p,b)));
         actions.add(new Panel.Button(40,Material.SUNFLOWER,"crops","查看食材来源",List.of("› 打开杂交图鉴"),()->core.dispatch(p,"crops","crops")));
         panel.show(p,"料理台 · 空炼药锅",actions);
     }
+    private void fieldMeals(Panel panel,Player p,Block b){
+        var actions=new ArrayList<Panel.Button>();
+        actions.add(new Panel.Button(4,Material.CAULDRON,"field_meals","远行料理",
+            List.of("两种食材各一份，点击制作","用普通营火或熔炉烤熟肉和鱼即可"),null));
+        int i=0;
+        for(var dish:FieldMeal.values()){
+            var costs=dish.price();boolean can=costs.stream().allMatch(cost->cost.have(p)>=cost.count());
+            actions.add(new Panel.Button(20+2*i++,dish.side,dish.key(),dish.title,
+                List.of(dish.hint,dish.recipe(),can?"› 点击制作":"缺食材"),!can?null:()->{
+                    if(!valid(p,b)){p.closeInventory();msg(p,"请在生存模式靠近空炼药锅。");return;}
+                    var result=Backpack.trade(p,costs,List.of(dish.item()));
+                    if(result==Backpack.Result.OK){
+                        core.achieve(p,"cook");core.achieve(p,"field_meal");tip(p,"已制作"+dish.title);
+                    }else msg(p,result==Backpack.Result.NEED?"食材不足。":"背包放不下，食材已保留。");
+                    fieldMeals(panel,p,b);
+                }));
+        }
+        actions.add(new Panel.Button(31,Material.ARROW,"cook","返回普通料理",List.of(),()->{
+            if(valid(p,b))kitchen(panel,p,b);
+        }));
+        panel.show(p,"远行料理 · 空炼药锅",actions);
+    }
+    private boolean valid(Player p,Block b){
+        return core.on("farm")&&p.isOnline()&&!p.isDead()&&p.getGameMode()==org.bukkit.GameMode.SURVIVAL
+            &&core.cfg.in(p.getWorld())&&p.getWorld().equals(b.getWorld())
+            &&p.getLocation().distanceSquared(b.getLocation().clone().add(.5,.5,.5))<=36
+            &&b.getWorld().isChunkLoaded(b.getX()>>4,b.getZ()>>4)&&b.getType()==Material.CAULDRON;
+    }
+
 }

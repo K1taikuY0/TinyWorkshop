@@ -1,6 +1,6 @@
 name: TinyWorkshop
 main: cn.craftwork.Workshop
-version: '0.3.0'
+version: '0.4.0'
 api-version: '26.3'
 description: 轻工坊 · 核心服务与玩法模块
 commands:

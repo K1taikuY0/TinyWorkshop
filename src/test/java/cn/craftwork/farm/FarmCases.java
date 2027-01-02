@@ -159,4 +159,75 @@ public final class FarmCases {
         assertEquals(Material.AIR,b.getType());assertEquals(2,e.getItems().getFirst().getItemStack().getAmount());
         assertFalse(w.done(who,"replant"));
     }
+    public static void meals(){
+        var who=server.addPlayer("CampChef");ticks(2);who.setGameMode(GameMode.SURVIVAL);
+        var b=world.getBlockAt(1285,70,820);b.getChunk().load();b.setType(Material.CAULDRON);
+        who.teleport(b.getLocation().clone().add(1,0,0));
+        int index=0;
+        for(var meal:FieldMeal.values()){
+            var bag=who.getInventory();bag.clear();
+            bag.setItem(9,produce(meal.crop,1));bag.setItem(10,ItemStack.of(meal.side));
+            use(who,b,GuidePlugin.compass(),false);click(who,22);click(who,20+2*index++);
+            var result=find(who,meal.key());assertNotNull(result);
+            assertEquals(0,Backpack.tagged("crop_"+meal.crop,1).have(who));
+            assertEquals(0,Backpack.vanilla(meal.side,1).have(who));
+            server.getPluginManager().callEvent(new PlayerItemConsumeEvent(who,result,EquipmentSlot.HAND));
+        }
+        for(var effect:List.of(PotionEffectType.WATER_BREATHING,PotionEffectType.DOLPHINS_GRACE,
+            PotionEffectType.SPEED,PotionEffectType.REGENERATION,PotionEffectType.HASTE,PotionEffectType.NIGHT_VISION))
+            {
+                int duration=effect==PotionEffectType.REGENERATION?400:1800;
+                int elapsed=effect==PotionEffectType.WATER_BREATHING||effect==PotionEffectType.DOLPHINS_GRACE?4:
+                    effect==PotionEffectType.SPEED||effect==PotionEffectType.REGENERATION?2:0;
+                assertEquals(duration-elapsed,who.getPotionEffect(effect).getDuration());
+            }
+        assertTrue(w.done(who,"field_meal"));assertTrue(w.done(who,"cook"));
+        var bag=who.getInventory();bag.clear();
+        bag.setItem(9,produce("tide",2));bag.setItem(10,ItemStack.of(Material.COOKED_COD,2));
+        use(who,b,GuidePlugin.compass(),false);click(who,22);b.setType(Material.WATER_CAULDRON);click(who,20);
+        assertEquals(2,bag.getItem(9).getAmount());assertEquals(2,bag.getItem(10).getAmount());
+        assertEquals(0,Backpack.tagged("meal_coast",1).have(who));
+    }
+    public static void rod(){
+        var who=server.addPlayer("FishGuide");ticks(2);who.setGameMode(GameMode.SURVIVAL);
+        var bag=who.getInventory();bag.clear();var rod=ItemStack.of(Material.FISHING_ROD);
+        rod.editMeta(meta->{((org.bukkit.inventory.meta.Damageable)meta).setDamage(8);
+            meta.displayName(net.kyori.adventure.text.Component.text("river"));
+            meta.addEnchant(org.bukkit.enchantments.Enchantment.LURE,2,true);});
+        bag.setItemInOffHand(rod.clone());
+        bag.addItem(ItemStack.of(Material.COD,4),ItemStack.of(Material.SALMON,4),ItemStack.of(Material.STRING,2));
+        who.performCommand("wf farm");click(who,29);click(who,29);click(who,22);
+        var changed=bag.getItemInOffHand();
+        assertTrue(Angling.fitted(changed));assertEquals(8,((org.bukkit.inventory.meta.Damageable)changed.getItemMeta()).getDamage());
+        assertEquals(rod.getItemMeta().displayName(),changed.getItemMeta().displayName());
+        assertEquals(rod.getEnchantments(),changed.getEnchantments());
+        assertFalse(Angling.install(w,who,changed));
+        assertEquals(2,Backpack.vanilla(Material.COD,1).have(who));
+        assertEquals(2,Backpack.vanilla(Material.SALMON,1).have(who));
+        assertEquals(1,Backpack.vanilla(Material.STRING,1).have(who));
+        assertEquals(480,Fishing.maxWait(100,600));assertEquals(100,Fishing.maxWait(100,110));
+    }
+    public static void catchFish(){
+        var who=server.addPlayer("River");ticks(2);who.setGameMode(GameMode.SURVIVAL);
+        var hook=new org.mockbukkit.mockbukkit.entity.FishHookMock(server,UUID.randomUUID());
+        var fish=world.dropItem(who.getLocation(),ItemStack.of(Material.COD));
+        var cancelled=new PlayerFishEvent(who,fish,hook,EquipmentSlot.HAND,PlayerFishEvent.State.CAUGHT_FISH);
+        cancelled.setCancelled(true);server.getPluginManager().callEvent(cancelled);
+        assertFalse(w.done(who,"fishing"));
+        server.getPluginManager().callEvent(new PlayerFishEvent(who,fish,hook,EquipmentSlot.HAND,PlayerFishEvent.State.CAUGHT_ENTITY));
+        assertFalse(w.done(who,"fishing"));
+        var trash=world.dropItem(who.getLocation(),ItemStack.of(Material.BOWL));
+        server.getPluginManager().callEvent(new PlayerFishEvent(who,trash,hook,EquipmentSlot.HAND,PlayerFishEvent.State.CAUGHT_FISH));
+        assertFalse(w.done(who,"fishing"));
+        server.getPluginManager().callEvent(new PlayerFishEvent(who,fish,hook,EquipmentSlot.HAND,PlayerFishEvent.State.CAUGHT_FISH));
+        assertTrue(w.done(who,"fishing"));
+        var rod=ItemStack.of(Material.FISHING_ROD);rod.editMeta(meta->meta.getPersistentDataContainer().set(Angling.ROD,PersistentDataType.BYTE,(byte)1));
+        who.getInventory().setItemInMainHand(rod);
+        hook.setWaitTime(100,600);
+        var event=new PlayerFishEvent(who,null,hook,EquipmentSlot.HAND,PlayerFishEvent.State.FISHING);
+        server.getPluginManager().callEvent(event);assertEquals(480,hook.getMaxWaitTime());
+        server.getPluginManager().callEvent(new PlayerFishEvent(who,null,hook,EquipmentSlot.HAND,PlayerFishEvent.State.BITE));
+        assertTrue(hook.getPersistentDataContainer().has(Angling.ROD));
+    }
+
 }

@@ -54,7 +54,24 @@ public final class MenuSamples {
         run("bosses","bosses");run("ward","ward");run("line","industry",19);run("products","industry",19,31);
         run("help","tasks",32);run("empty","stations");run("minions","minions");run("pack_empty","pack");
         run("food","farm",21);run("replant","farm",23);run("gear","gear");run("wear","magic",25);
-        run("sigil","sigil");
+        run("sigil","sigil");run("camp","camp");run("depot","depot");run("kits","depot",40);
+        run("kit_mine","depot",40,20);run("kit_hunt","depot",40,22);run("kit_fly","depot",40,24);
+        link("kits",20,"kit_mine");link("kits",22,"kit_hunt");link("kits",24,"kit_fly");
+        link("kit_mine",20,"make_helper_bamboo");link("kit_mine",22,"make_helper_coal");
+        link("kit_hunt",20,"make_helper_arrow");link("kit_fly",20,"make_helper_sugar_cane");link("kit_fly",22,"make_helper_gunpowder");
+        for(String mode:List.of("kit_mine","kit_hunt","kit_fly")){
+            link(mode,24,"make_farmer");link(mode,29,"supply_line");link(mode,31,"depot");link(mode,33,"stove");
+        }
+        run("supply_line","industry",29);run("stove","magic",33);run("dishes","magic",33,42);
+        run("meals","farm",21,29);run("fishing","farm",29);run("rod","farm",29,29);
+        link("camp",20,"depot");link("camp",24,"fishing");link("camp",29,"supply_line");
+        link("camp",31,"stove");link("camp",33,"bosses");
+        link("depot",20,"line");link("depot",24,"sigil");link("depot",29,"supply_line");
+        link("depot",31,"camp");link("depot",33,"stove");link("depot",40,"kits");
+        link("supply_line",31,"depot");link("supply_line",38,"line");link("supply_line",42,"products");
+        link("stove",22,"depot");link("stove",38,"recipe_wand");link("stove",42,"dishes");
+        link("tasks",38,"camp");link("fishing",20,"family_water");link("fishing",24,"stove");
+        link("fishing",29,"rod");link("fishing",33,"meals");link("meals",31,"crops");link("food",29,"meals");
         link("home",4,"start");link("start",40,"tasks");link("tasks",20,"step_helper");
         link("tasks",22,"orders");link("tasks",24,"awards");link("tasks",30,"recipes");
         link("tasks",31,"pack");link("tasks",32,"help");
@@ -72,7 +89,9 @@ public final class MenuSamples {
                 if(screens.get(key).slots.containsKey(33))link(key,33,switch(g.id()){
                     case "helper","enhance"->"minions";case "wear","replant"->g.id();
                     case "tool"->"gear";case "inscribe"->"sigil";case "compact"->"pack";
-                    case "supplies"->"products";
+                    case "supplies"->"products";case "depot_delivery","ready"->"depot";
+                    case "fishing"->"fishing";case "field_meal"->"meals";
+                    case "linked_batch"->"supply_line";case "stove"->"stove";
                     default->switch(id){
                         case "helpers"->"stations";case "farm"->"crops";case "industry"->"line";
                         case "adventure"->"bosses";default->"ward";
@@ -80,6 +99,8 @@ public final class MenuSamples {
                 });
             }
         }
+        link("helpers",29,"depot");link("helpers",33,"camp");link("industry",29,"supply_line");
+        link("magic",33,"stove");link("farm",29,"fishing");link("bosses",26,"step_grove_boss");
         link("helpers",19,"minions");link("helpers",21,"stations");link("helpers",23,"stations");
         link("helpers",25,"pack");link("helpers",31,"step_trade");
         link("farm",19,"crops");link("farm",21,"food");link("farm",23,"replant");link("farm",25,"step_pig");
@@ -97,7 +118,7 @@ public final class MenuSamples {
         int f=0;
         for(var family:Helpers.Family.values()){
             String page="family_"+family.name().toLowerCase(Locale.ROOT);
-            int slot=19+f++*2;
+            int slot=family==Helpers.Family.WATER?29:19+f++*2;
             run(page,"minions",slot);link("minions",slot,page);
             int k=0;
             for(var job:Helpers.family(family)){
@@ -154,10 +175,15 @@ public final class MenuSamples {
         var b=world.getBlockAt(501,70,501);b.getChunk().load();who.teleport(b.getLocation().clone().add(1,0,0));
         b.setType(Material.WHEAT);grow(b);look(b,"field");link("field",40,"crops");
         b.setType(Material.CAULDRON);who.getInventory().addItem(produce("honey",2));look(b,"kitchen");link("kitchen",40,"crops");
+        who.getInventory().addItem(ItemStack.of(Material.COOKED_BEEF));click(who,22);record("kitchen_extra");
+        link("kitchen",22,"kitchen_extra");link("kitchen_extra",31,"kitchen");
+        who.getInventory().setItemInOffHand(ItemStack.of(Material.FISHING_ROD));
+        run("fit_rod","farm",29,29);who.getInventory().setItemInOffHand(null);
         b.setType(Material.CAMPFIRE);b.getRelative(2,0,0).setType(Material.LANTERN);look(b,"fire");link("fire",22,"ward");
         use(who,b.getRelative(2,0,0),make("wand"),false);
         look(b.getRelative(2,0,0),"lantern");link("lantern",24,"ward");
         b.setType(Material.CARVED_PUMPKIN);b.getRelative(0,-1,0).setType(Material.HAY_BLOCK);look(b,"altar");link("altar",24,"bosses");
+        b.setType(Material.FLOWERING_AZALEA);b.getRelative(0,-1,0).setType(Material.MOSS_BLOCK);look(b,"grove");link("grove",24,"bosses");
         var pig=world.spawn(who.getLocation(),Pig.class);
         pig.getPersistentDataContainer().set(TRAIT,PersistentDataType.STRING,"寻菌、随铃");
         server.getPluginManager().callEvent(new PlayerInteractEntityEvent(who,pig,EquipmentSlot.HAND));
@@ -168,9 +194,16 @@ public final class MenuSamples {
         var hammer=b.getRelative(1,0,0);assertFalse(place(who,hammer,Material.BARREL,make("hammer")).isCancelled());
         look(hammer,"machine");
         var machine=b.getRelative(3,0,0);assertFalse(place(who,machine,Material.BARREL,make("assembler")).isCancelled());
-        look(machine,"assembler");
+        var depot=b.getRelative(1,0,1);assertFalse(place(who,depot,Material.BARREL,make("depot")).isCancelled());
+        look(depot,"cabinet");link("cabinet",40,"depot");
+        click(who,29);record("delivery");link("cabinet",29,"delivery");link("delivery",31,"cabinet");
+        click(who,19);record("paused");link("delivery",19,"paused");
+        link("paused",19,"delivery");link("paused",31,"cabinet");click(who,19);
+        look(machine,"assembler");click(who,33);record("linked");link("assembler",33,"linked");link("linked",33,"assembler");
+        link("linked",31,"plans");click(who,33);
         click(who,31);record("plans");link("assembler",31,"plans");link("plans",31,"assembler");
         click(who,20);record("paper");link("plans",20,"paper");link("paper",31,"plans");
+        click(who,24);record("capped");link("paper",24,"capped");link("capped",31,"plans");
         var stall=b.getRelative(0,0,2);assertFalse(place(friend,stall,Material.BARREL,make("stall")).isCancelled());
         inv(stall).setItem(0,produce("honey",5));look(stall,"market");
         run("stations","stations");link("stations",50,"line");

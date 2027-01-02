@@ -23,13 +23,15 @@ final class HarvestBoss implements Listener {
         FORGE("forge_boss","熔炉守卫","蓄力时离开红圈","过热停机",Material.BLAST_FURNACE,Material.COPPER_BLOCK,
             Material.COAL,Zombie.class,Material.IRON_HELMET,"ember",Material.IRON_INGOT,BarColor.RED),
         TIDE("tide_boss","回声潜王","引到钟旁，空手敲钟","回声震晕",Material.BELL,Material.PRISMARINE,
-            Material.KELP,Drowned.class,Material.TURTLE_HELMET,"shell",Material.PRISMARINE_SHARD,BarColor.BLUE);
+            Material.KELP,Drowned.class,Material.TURTLE_HELMET,"shell",Material.PRISMARINE_SHARD,BarColor.BLUE),
+        GROVE("grove_boss","林冠守卫","倒计时回到树荫里","枝条缠身",Material.FLOWERING_AZALEA,Material.MOSS_BLOCK,
+            Material.SWEET_BERRIES,Vindicator.class,Material.FLOWERING_AZALEA_LEAVES,"plume",Material.GLOW_BERRIES,BarColor.GREEN);
         final String id,title,hint,weak,prize;
         final Material top,base,cost,hat,again;
-        final Class<? extends Zombie> type;
+        final Class<? extends Monster> type;
         final BarColor color;
         Kind(String id,String title,String hint,String weak,Material top,Material base,Material cost,
-            Class<? extends Zombie> type,Material hat,String prize,Material again,BarColor color){
+            Class<? extends Monster> type,Material hat,String prize,Material again,BarColor color){
             this.id=id;this.title=title;this.hint=hint;this.weak=weak;this.top=top;this.base=base;this.cost=cost;
             this.type=type;this.hat=hat;this.prize=prize;this.again=again;this.color=color;
         }
@@ -46,7 +48,7 @@ final class HarvestBoss implements Listener {
     final Map<UUID,Long> players=new HashMap<>();
     static final class Fight {
         final Location center;
-        final Zombie mob;
+        final Monster mob;
         final Kind kind;
         final String key;
         final Set<UUID> involved=new HashSet<>();
@@ -55,10 +57,10 @@ final class HarvestBoss implements Listener {
         final BossBar bar;
         long stun,ready,impact;
         Location strike;
-        Fight(Zombie z,Block pole,long end,UUID owner,Kind kind,long now){
+        Fight(Monster z,Block pole,long end,UUID owner,Kind kind,long now){
             center=pole.getLocation().clone().add(.5,0,.5);mob=z;key=BlockPositions.pos(pole);this.end=end;
             this.kind=kind;max=z.getHealth();involved.add(owner);
-            ready=kind==Kind.FORGE?now+5000:0;
+            ready=kind==Kind.FORGE||kind==Kind.GROVE?now+5000:0;
             bar=Bukkit.createBossBar(kind.title+" · "+kind.hint,kind.color,BarStyle.SOLID);
         }
         boolean near(Player p){
@@ -73,7 +75,7 @@ final class HarvestBoss implements Listener {
             for(var p:team)if(!bar.getPlayers().contains(p))bar.addPlayer(p);
             bar.setProgress(Math.clamp(mob.getHealth()/max,0.0,1.0));
             String state=stun>now?kind.weak+" "+((stun-now+999)/1000)+"秒 · 快反击":
-                strike!=null?"离开红圈！"+Math.max(0,(impact-now+999)/1000)+"秒":kind.hint;
+                strike!=null?(kind==Kind.GROVE?"回到绿圈！":"离开红圈！")+Math.max(0,(impact-now+999)/1000)+"秒":kind.hint;
             bar.setTitle(kind.title+" · "+state+" · "+Math.max(0,(end-now+999)/1000)+"秒");
         }
         void expose(long now){
@@ -111,7 +113,9 @@ final class HarvestBoss implements Listener {
         }
         if(spawn==null){msg(p,"请选一片平地，祭坛前后左右至少一边留出 5 格空地。");return true;}
         var boss=p.getWorld().spawn(spawn.getLocation().clone().add(.5,0,.5),kind.type,z->{
-            z.setAdult();z.setPersistent(false);
+            if(z instanceof Zombie zombie)zombie.setAdult();
+            if(z instanceof Raider raider)raider.setCanJoinRaid(false);
+            z.setPersistent(false);
             z.getPersistentDataContainer().set(ENCOUNTER,PersistentDataType.BYTE,(byte)1);
             z.getEquipment().setHelmet(ItemStack.of(kind.hat));z.getEquipment().setHelmetDropChance(0);
             z.getEquipment().setItemInMainHand(null);z.getEquipment().setItemInOffHand(null);
@@ -196,31 +200,37 @@ final class HarvestBoss implements Listener {
             }
         }
     }
-    private void forge(Fight f,long now,List<Player> team){
+    private void circle(Fight f,long now,List<Player> team){
+        boolean shelter=f.kind==Kind.GROVE;
         if(f.strike==null&&now>=f.ready){
             Player target=team.stream().min(Comparator.comparingDouble(p->p.getLocation().distanceSquared(f.mob.getLocation()))).orElseThrow();
-            f.strike=target.getLocation().clone();f.impact=now+3000;
-            f.mob.setAI(false);for(var p:team)tip(p,"地面过热 · 3 秒内走出红圈");
+            f.strike=shelter?f.center.clone().add(0,-1,0):target.getLocation().clone();f.impact=now+3000;
+            f.mob.setAI(false);for(var p:team)tip(p,shelter?"林风将至 · 3 秒内回到祭坛绿圈":"地面过热 · 3 秒内走出红圈");
         }
         if(f.strike==null)return;
         if(now>=f.impact){
             var spot=f.strike;f.strike=null;
-            for(var p:team)if(p.getLocation().distanceSquared(spot)<=9&&p.getGameMode()!=GameMode.CREATIVE)
-                p.damage(plugin.cfg.damage()*1.5,f.mob);
-            spot.getWorld().spawnParticle(Particle.FLAME,spot,40,1.5,.2,1.5,.02);
+            for(var p:team){
+                var pos=p.getLocation();
+                double dx=pos.getX()-spot.getX(),dz=pos.getZ()-spot.getZ();
+                boolean inside=dx*dx+dz*dz<=9&&Math.abs(pos.getY()-spot.getY())<=3;
+                if(inside!=shelter&&p.getGameMode()!=GameMode.CREATIVE)p.damage(plugin.cfg.damage()*1.5,f.mob);
+                else if(shelter&&inside)tip(p,"树荫庇护 · 反击！");
+            }
+            spot.getWorld().spawnParticle(shelter?Particle.HAPPY_VILLAGER:Particle.FLAME,spot,40,1.5,.2,1.5,.02);
             f.expose(now);return;
         }
         for(int i=0;i<36;i++){
             double a=i*Math.PI/18;
             var pos=f.strike.clone().add(Math.cos(a)*3,.16,Math.sin(a)*3);
-            pos.getWorld().spawnParticle(Particle.DUST,pos,3,.04,.05,.04,0,new Particle.DustOptions(Color.RED,1.5f));
+            pos.getWorld().spawnParticle(Particle.DUST,pos,3,.04,.05,.04,0,new Particle.DustOptions(shelter?Color.LIME:Color.RED,1.5f));
         }
     }
     void tick(){
         long now=System.currentTimeMillis();
         rest.values().removeIf(t->t<=now);players.values().removeIf(t->t<=now);
         for(var f:List.copyOf(fights.values())){
-            Zombie z=f.mob;
+            Monster z=f.mob;
             var near=f.nearby();
             if(!z.isValid()||!plugin.on("boss")||!plugin.cfg.in(f.center.getWorld())||now>=f.end||
                !f.center.getWorld().equals(z.getWorld())||near.isEmpty()||f.center.distanceSquared(z.getLocation())>24*24||
@@ -235,7 +245,7 @@ final class HarvestBoss implements Listener {
                 z.customName(text(f.kind.title+" · "+f.kind.hint,GOLD));
             }
             if(f.kind==Kind.PUMPKIN&&f.ready<=now&&f.center.distanceSquared(z.getLocation())<3.2*3.2)f.expose(now);
-            if(f.kind==Kind.FORGE)forge(f,now,near);
+            if(f.kind==Kind.FORGE||f.kind==Kind.GROVE)circle(f,now,near);
             if(f.stun<=now&&f.strike==null&&(!(z.getTarget() instanceof Player target)||!f.near(target))){
                 near.stream().filter(p->p.getGameMode()==GameMode.SURVIVAL||p.getGameMode()==GameMode.ADVENTURE)
                     .min(Comparator.comparingDouble(p->p.getLocation().distanceSquared(z.getLocation()))).ifPresent(z::setTarget);

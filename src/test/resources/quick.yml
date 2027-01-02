@@ -3,6 +3,7 @@
 enabled:
   farm: true
   helpers: true
+  supply: true
   industry: true
   magic: true
   boss: true
@@ -24,6 +25,8 @@ mining:
 
 helpers:
   limit: 3
+  # 营地任务最多增加 0 至 2 个小人名额。旧服自定基础上限时默认不扩容。
+  camp-bonus: 2
   wheat-seconds: 5
   iron-seconds: 10
   capacity: 64

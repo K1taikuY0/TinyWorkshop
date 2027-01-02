@@ -22,7 +22,7 @@ public final class GuideCases {
                 var bag=who.getInventory();bag.clear();
                 var style=job.advanced()?Style.RUNE:Style.BASIC;
                 bag.addItem(ItemStack.of(job.output(),job.cost()),job.advanced()?make("sigil"):ItemStack.of(Material.STICK));
-                assertTrue(who.performCommand("wf minions"));click(who,19+family.ordinal()*2);
+                assertTrue(who.performCommand("wf minions"));click(who,family==Helpers.Family.WATER?29:19+family.ordinal()*2);
                 assertTrue(label(top(who).getItem(slot)).contains(job.label()));
                 click(who,slot);assertEquals(job.advanced(),top(who).getItem(20)==null);
                 assertEquals(job.title(),((Screen)top(who).getHolder()).title);
@@ -33,7 +33,7 @@ public final class GuideCases {
                 if(job.advanced())special++;count++;
             }
         }
-        assertEquals(42,count);assertEquals(11,special);
+        assertEquals(48,count);assertEquals(13,special);
     }
     public static void materials(){
         var who=server.addPlayer("FullStorage");ticks(2);

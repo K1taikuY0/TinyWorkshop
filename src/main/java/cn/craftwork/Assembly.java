@@ -13,7 +13,9 @@ public enum Assembly {
     PAPER(Material.PAPER,3,Material.SUGAR_CANE,Material.SUGAR_CANE,Material.SUGAR_CANE),
     ROCKET(Material.FIREWORK_ROCKET,3,Material.PAPER,Material.GUNPOWDER),
     ARROW(Material.ARROW,4,Material.FLINT,Material.STICK,Material.FEATHER),
-    TORCH(Material.TORCH,4,Material.COAL,Material.STICK);
+    TORCH(Material.TORCH,4,Material.COAL,Material.STICK),
+    STICK(Material.STICK,1,Material.BAMBOO,Material.BAMBOO),
+    BREAD(Material.BREAD,1,Material.WHEAT,Material.WHEAT,Material.WHEAT);
 
     public final Material icon;
     public final int count;
@@ -24,6 +26,8 @@ public enum Assembly {
         for(var part:parts)bill.merge(part.name(),1,Integer::sum);
         recipe=new Recipe(bill,icon.name(),true);
     }
+    public static final List<Integer> LIMITS=List.of(0,24,48,96);
+    public static String ceiling(int n){return n==0?"不限":String.valueOf(n);}
     public String key(){return name().toLowerCase(Locale.ROOT);}
     public String label(){return this==LAMP?Items.name("lamp"):Items.name(icon.name());}
     public Recipe recipe(Settings settings){return this==LAMP?settings.processing().assembler():recipe;}

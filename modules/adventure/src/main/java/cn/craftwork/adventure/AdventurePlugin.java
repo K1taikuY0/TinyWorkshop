@@ -48,7 +48,7 @@ public class AdventurePlugin extends WorkshopModule implements Listener {
     }
     protected boolean use(Player p,Block b,ItemStack item){
         String relic=id(item);
-        if(relic.equals("ember")||relic.equals("shell")){
+        if(relic.equals("ember")||relic.equals("shell")||relic.equals("plume")){
             if(!core.on("boss")){tip(p,"首领战利品暂时停用");return true;}
             long now=System.currentTimeMillis();
             var pd=p.getPersistentDataContainer();var tag=key("relic_"+relic);
@@ -58,10 +58,14 @@ public class AdventurePlugin extends WorkshopModule implements Listener {
             int n=0;
             for(var near:p.getWorld().getPlayers()){
                 if(near.isDead()||near.getGameMode()==GameMode.SPECTATOR||near.getLocation().distanceSquared(p.getLocation())>64)continue;
-                var type=relic.equals("ember")?PotionEffectType.HASTE:PotionEffectType.WATER_BREATHING;
+                var type=switch(relic){
+                    case "ember"->PotionEffectType.HASTE;
+                    case "plume"->PotionEffectType.SLOW_FALLING;
+                    default->PotionEffectType.WATER_BREATHING;
+                };
                 near.addPotionEffect(new PotionEffect(type,1200,0,true,false,true));
                 if(relic.equals("shell"))near.addPotionEffect(new PotionEffect(PotionEffectType.NIGHT_VISION,1200,0,true,false,true));
-                tip(near,name(relic)+" · "+(relic.equals("shell")?"水下呼吸和夜视":"急迫")+" 60 秒");n++;
+                tip(near,name(relic)+" · "+(relic.equals("shell")?"水下呼吸和夜视":relic.equals("plume")?"缓降":"急迫")+" 60 秒");n++;
             }
             tip(p,name(relic)+" · 已分享给附近 "+n+" 人 · 冷却 120 秒");
             return true;

@@ -8,7 +8,7 @@ import org.bukkit.inventory.ItemStack;
 
 public class IndustryPlugin extends WorkshopModule implements WorkshopView {
     public Stations stations;
-    public Set<String> features() { return Set.of("helpers","industry","trade"); }
+    public Set<String> features() { return Set.of("helpers","industry","trade","supply"); }
     protected void start() throws Exception {
         stations=new Stations(core);
         listen(stations);listen(new PoweredTools(this,core));

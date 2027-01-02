@@ -52,6 +52,9 @@ public final class Cooking implements Listener {
         if(!plugin.cfg.on("farm")||!plugin.cfg.in(e.getPlayer().getWorld()))return;
         var p=e.getPlayer();
         switch(id(e.getItem())){
+            case "meal_coast"->{buff(p,PotionEffectType.WATER_BREATHING,90);buff(p,PotionEffectType.DOLPHINS_GRACE,90);}
+            case "meal_ridge"->{buff(p,PotionEffectType.SPEED,90);buff(p,PotionEffectType.REGENERATION,20);}
+            case "meal_dusk"->{buff(p,PotionEffectType.NIGHT_VISION,90);buff(p,PotionEffectType.HASTE,90);}
             case "meal_tide"->buff(p,PotionEffectType.WATER_BREATHING,45);
             case "meal_leaf"->buff(p,PotionEffectType.DOLPHINS_GRACE,45);
             case "meal_firefly"->{buff(p,PotionEffectType.WATER_BREATHING,45);buff(p,PotionEffectType.NIGHT_VISION,45);}

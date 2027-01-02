@@ -94,7 +94,7 @@ aside{grid-template-columns:1fr}aside section{padding:18px}.tip{font-size:13px;p
 <body>
 <header><div class="wrap">
 <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><g fill="none" stroke="#fde298" stroke-width="2.5"><circle cx="20" cy="20" r="15"/><path d="M20 1v5M1 20h5M34 20h5M20 34v5"/></g><path fill="#fff2ca" d="M12 29l5-12 12-6-6 12z"/><path fill="#88c899" d="M12 29l5-12 6 6z"/><circle cx="20" cy="20" r="1.8" fill="#154c40"/></svg>轻工坊<small>TinyWorkshop</small></div>
-<div class="tools"><span class="tag">v0.3.0</span><button id="reset">重新试玩</button></div>
+<div class="tools"><span class="tag">v0.4.0</span><button id="reset">重新试玩</button></div>
 </div></header>
 <main class="wrap">
 <div class="banner"><div><h1>工坊指南针</h1><p>点按钮试走一遍。材料和工位来自示例存档，操作只在本页生效。</p></div>
@@ -143,9 +143,10 @@ const colors={helpers:['#0f704d','#ddf0df'],farm:['#54752f','#edf4d6'],industry:
 const groups=[
  ['新手与任务',[['home','出生 · 工坊首页'],['start','领取开局材料'],['craft_first','第一次制作小人'],['ready','领取后的首页'],['tasks','任务与委托'],['awards','里程碑奖励'],['orders','每日委托'],['help','操作与反馈']]],
  ['五个玩法',['helpers','farm','industry','magic','adventure']],
- ['小人与背包',['minions','family_crop','family_ore','family_monster','family_animal','make_helper_gunpowder','stations','helper','pack','market']],
- ['农牧现场',['crops','field','kitchen','food','replant','pig']],
- ['工业生产',['industrial_recipes','line','products','machine','assembler','plans','paper','gear','upgrade_tool']],
+ ['营地与远行',['camp','depot','cabinet','kits','kit_mine','kit_hunt','kit_fly','supply_line','linked','stove','dishes','grove']],
+ ['小人与背包',['minions','family_crop','family_ore','family_monster','family_animal','family_water','make_helper_gunpowder','stations','helper','pack','market']],
+ ['农牧现场',['crops','field','kitchen','food','kitchen_extra','meals','fishing','rod','fit_rod','replant','pig']],
+ ['工业生产',['industrial_recipes','line','products','machine','assembler','plans','paper','capped','gear','upgrade_tool']],
  ['微光与灯阵',['recipe_wand','sigil','lantern','ward','fire','wear','upgrade_boots']],
  ['冒险现场',['wild','bosses','altar','gates','step_prospect']]
 ];
@@ -163,7 +164,7 @@ for(const [label,items] of groups)addgroup(label,items);
 addgroup('其他小人',Object.keys(pages).filter(s=>s.startsWith('make_')));
 addgroup('所有目标',Object.keys(pages).filter(s=>s.startsWith('step_')));
 addgroup('其余面板',Object.keys(pages));
-$('count').textContent='离线试玩　·　'+Object.keys(pages).length+' 个面板状态　·　42 种小人';
+$('count').textContent='离线试玩　·　'+Object.keys(pages).length+' 个面板状态　·　48 种小人';
 let key='home',trace=[],state={},current;
 const homeKeys=['home','ready','focus_industry','focus_magic'];
 function node(tag,text,cls){
@@ -211,26 +212,47 @@ function perform(n){
   if(key==='recipes'&&state.claim&&!state.placed&&+n===19){go('ready_recipe');return}
   if(key==='family_crop'&&state.claim&&!state.placed&&+n===10){go('craft_first');return}
   if(dest){go(dest);return}
+  if(key==='cabinet'&&m.startsWith('kit_')){
+    const sample={kit_torch:['火把',32,12],kit_arrow:['箭',32,4],kit_rocket:['烟花火箭',24,6]}[m];
+    if(sample){
+      const [type,cap,had]=sample;
+      const count=state[m]?0:cap-had,food=state.fed?0:6;
+      state[m]=state.fed=true;render();
+      tell(count?'背包补给完成':'已带够，无需再取',[type+' +'+count+'　食物 +'+food,'示例背包现有 '+cap+' 份'+type+'，8 份普通食物。']);
+      return
+    }
+  }
+  if(m==='reserve'){
+    state.reserve=((state.reserve||0)+8)%24;
+    current=pages[key];render();tell('每名小人预留 '+state.reserve+' 份',['超出预留的部分才会送进柜子。']);return
+  }
   if(key==='plans'){
     const details=c.label.replace('✓ ','');go('assembler');tell('选择的配方 · '+details,['生产只在游戏内进行。切换产品会关闭常备补灯。']);return
   }
   if(m==='layout'){state.grid=!state.grid;render();return}
   const tip={
+    tidy:'进游戏后只存柜内已有的普通物品。快捷栏、副手和装备都会保留。',deliver_now:'只收八格内自己的小人，留足预留数量。',stove:'先用杖标记柜顶的灯笼，再在旁边点起营火。',fit_rod:'进游戏后会保留原钓竿的耐久、名字和附魔。',ceiling:'实际使用时可在不限、24、48 和 96 之间切换。',
     install:'游戏中会检查材料和目标，确认后才扣料。',confirm:'只有游戏内的背包会参与交付。',collect_one:'小人仓库尚未积满第一份。',inscribe:'游戏里会消耗 1 份发光浆果和 1 份紫水晶碎片。',storage:'游戏内会打开自己的木桶。',take:'收回后保留库存、等级和强化。',upgrade:'游戏内材料充足才会扣除，升级后重新计时。',pack_all:'示例会压出 2 个煤炭块和 2 个铁块，保留 1 份煤炭。',compact:'只转换这类材料的整组。',unpack:'拆开一块会得到 9 份材料。',refresh:'当前是离线存档快照。',buy:'游戏内会先检查摊位、价格和背包空间。'
   }[m]||'进入服务器后可实际执行此操作。';
   tell(c.label,[...c.detail,tip]);
 }
 function help(){
-  let part=key.startsWith('make_')?['怎么选强化','主轴让生产间隔缩短 25%，印记让容量翻倍。没有路线前置要求，缺组件可直接查做法。','回小人分类','minions']:
+  let part=['depot','camp','helpers','paused','delivery'].includes(key)?['第一座营地','普通木桶配一个主轴或一枚印记。放在小人八格内，拿指南针点柜子就能管理。','试用补给柜','cabinet']:
+    ['cabinet','kits','kit_mine','kit_hunt','kit_fly'].includes(key)?['带够就出发','缺几份就取几份，再把普通食物补到 8 份。离线示例可以连续点两次，看补给数量的变化。','打开示例补给柜','cabinet']:
+    ['supply_line','linked','capped'].includes(key)?['让两台机器接力','装配机各接入同一补给柜，一台做纸，一台做火箭。给纸设个库存上限，没火药时也不会积满柜子。','查看连柜生产','supply_line']:
+    ['stove','dishes'].includes(key)?['让柜子帮忙烤鱼','柜顶放一盏标记过的灯笼，旁边点起营火。用指南针点柜子开启萤火灶，每轮自动烤一份。','查看七种食材','dishes']:
+    ['grove','step_grove_boss'].includes(key)?['倒计时回到树荫里','拿甜浆果潜行点苔藓块上的盛开杜鹃花丛。看见绿圈就跑回去，等守卫被缠住再反击。','查看祭坛','grove']:
+    ['meals','kitchen_extra','fishing','rod','fit_rod','family_water'].includes(key)?['从水边到餐桌','钓到鳕鱼后可以直接烤熟，搭配潮米做海岸饭团。也可以留 8 条生鱼做水产小人。','去看远行料理','meals']:
+    key.startsWith('make_')?['怎么选强化','主轴让生产间隔缩短 25%，印记让容量翻倍。没有路线前置要求，缺组件可直接查做法。','回小人分类','minions']:
     ['ward','fire','sigil','lantern','magic','wear','recipe_wand','focus_magic'].includes(key)?['只走魔法也能做','先做微光杖。标记一盏灯笼，带发光浆果和紫水晶碎片各一份，用指南针点灯。','去标记过的灯笼','lantern']:
-    ['industry','industrial_recipes','machine','assembler','line','products','plans','paper','gear','focus_industry'].includes(key)?['先锻一根主轴','蒸汽锤放煤和铁锭就能工作。主轴能做进阶小人、改装工具，也能连接装配机。','查看蒸汽锤配方','recipe_hammer']:
+    ['industry','industrial_recipes','machine','assembler','line','products','plans','paper','capped','gear','focus_industry'].includes(key)?['先锻一根主轴','蒸汽锤放煤和铁锭就能工作。主轴能做进阶小人、改装工具，也能连接装配机。','查看蒸汽锤配方','recipe_hammer']:
     ['farm','crops','field','cross_honey','food','kitchen'].includes(key)?['从一株小麦开始','拿向日葵潜行右键成熟小麦，种下蜜香麦。成熟后空手右键收获，去空锅做餐包。','查看成熟麦田','field']:
     ['adventure','wild','bosses','altar'].includes(key)?['第一次打首领','把雕刻南瓜放在干草捆上。指南针只检查祭坛，准备好后拿小麦潜行右键召唤。','去看召唤台','altar']:
     key==='start'?['先腾出七格','每名玩家可领取一次开局材料。领取后直接打开小麦小人的制作页。','查看小麦小人','make_farmer']:
     key==='craft_first'?['选木棍就够了','消耗 8 份小麦和 1 根木棍。成品放到地上，记得在上方留出一格。','预览小人木桶','helper']:
     state.placed||key==='helper'?['等小人收第一批货','小麦小人初始每 5 分钟产一份。等候时可以去种田，或先规划自己的生产路线。','去看看农牧','farm']:
     state.claim?['自己定下一步','进工业或魔法页点“优先发展”，首页就会跟着推荐。两条路线都有自己的装备。','查看任务','tasks']:
-    ['领材料，做第一个小人','点击“领取开局材料”，确认后选木棍制作。想先看看别的玩法，也可以直接选下面五个分类。','直接查看 42 种小人','minions'];
+    ['领材料，做第一个小人','点击“领取开局材料”，确认后选木棍制作。想先看看别的玩法，也可以直接选下面五个分类。','直接查看 48 种小人','minions'];
   $('step').textContent=part[0];$('guide').textContent=part[1];$('forward').textContent=part[2]+'　→';$('forward').onclick=()=>go(part[3]);
 }
 function action(n,c){
@@ -246,6 +268,12 @@ function action(n,c){
     let [label,desc]=c.label.split('  '),text=node('span');text.append(node('strong',label));if(desc)text.append(node('small',desc));b.append(text);
   }else{
     let label=c.label;
+    if(key==='cabinet'&&m.startsWith('kit_')){
+      const sample={kit_torch:[32,12],kit_arrow:[32,4],kit_rocket:[24,6]}[m];
+      if(sample)label=label.replace(/[0-9]+[/][0-9]+$/,(state[m]?sample[0]:sample[1])+'/'+sample[0]);
+    }
+    if(m==='delivery_settings'&&state.reserve!==undefined)label='收货设置 · 留 '+state.reserve;
+    if(m==='reserve'&&state.reserve!==undefined)label='预留 '+state.reserve+' → '+((state.reserve+8)%24);
     if(state.route&&m==='focus_'+state.route)label='✓ 已优先 · 取消';
     if(m==='confirm'||m==='install'||m==='style_stick'&&key==='craft_first')b.classList.add('primary');
     if(m.startsWith('focus_')||m==='pin')b.classList.add('gold');
@@ -260,6 +288,14 @@ function tile(n,c){
   b.dataset.slot=n;b.title=[c.label,...c.detail].join('\n');b.setAttribute('aria-label',c.label);
   let m=c.model.slice(5);
   let desc=c.label.replace(' × 1','').replace(/^工作台 · /,'').replace(/^① |^② |^③ |^④ /,'');
+  if(m==='reserve'&&state.reserve!==undefined)desc='留 '+state.reserve+' 份';
+  if(m==='assembler')desc=n==20?'纸装配机':'火箭装配机';
+  if(m==='shaft')desc=n==21?'主轴':'主轴 ②';
+  if(m==='line_hint')desc='摆法说明';
+  if(m==='stove_hint')desc='开启方法';
+  if(m==='depot')desc='补给柜';
+  if(m==='mark'&&key==='stove')desc='标记灯笼';
+  if(m==='fire')desc='点燃营火';
   if(m==='portable')desc='随身工作台';
   if(m==='recipes'&&desc.includes('在工作台'))desc='照图摆放';
   if(m==='recipe_wand'&&desc.includes('查看'))desc='微光杖';
@@ -287,6 +323,8 @@ function render(){
   $('mode').textContent=current.diagram?'格子示意图':grid?'精简格子面板':'原版文字面板';
   for(const id of ['lines','choices','grid','tip'])$(id).replaceChildren();
   let lines=current.lines;
+  if(key==='cabinet')lines=lines.map(t=>t.replace(/随身食物 [0-9]+/,'随身食物 '+(state.fed?8:2)));
+  if(state.reserve!==undefined&&key==='delivery')lines=lines.map(t=>t.replace(/每名小人留 [0-9]+ 份/,'每名小人留 '+state.reserve+' 份'));
   if((isHome&&(state.pin||state.claim)||key==='tasks'||key==='ready_tasks')&&pages[stepForHome()]){
     let step=pages[stepForHome()];lines=[(isHome?'下一步 · ':'推荐 · ')+step.heading,[step.slots[20].detail[0],step.slots[22].detail[0]].join('，')];
   }
@@ -304,7 +342,7 @@ function render(){
   }
   help();
 }
-for(const [id,label] of Object.entries({helper:'小人木桶',assembler:'装配机',field:'成熟麦田',kitchen:'空炼药锅',lantern:'标记灯笼',altar:'召唤台'})){
+for(const [id,label] of Object.entries({helper:'小人木桶',cabinet:'补给柜',assembler:'装配机',field:'成熟麦田',kitchen:'空炼药锅',lantern:'标记灯笼',altar:'召唤台'})){
   let b=node('button',label);b.onclick=()=>go(id);$('shortcuts').append(b);
 }
 $('home').onclick=home;$('back').onclick=back;$('reset').onclick=()=>{state={};home()};

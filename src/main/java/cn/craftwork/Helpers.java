@@ -9,7 +9,8 @@ import static cn.craftwork.Items.*;
 public final class Helpers {
     public enum Family {
         CROP("农作物","种植",Material.WHEAT),ORE("矿物","采矿",Material.RAW_IRON),
-        MONSTER("怪物材料","狩猎",Material.BONE),ANIMAL("动物产物","养殖",Material.LEATHER);
+        MONSTER("怪物材料","狩猎",Material.BONE),ANIMAL("动物产物","养殖",Material.LEATHER),
+        WATER("水产","捕鱼",Material.COD);
         public final String label,action;
         public final Material icon;
         Family(String label,String action,Material icon){this.label=label;this.action=action;this.icon=icon;}
@@ -30,7 +31,7 @@ public final class Helpers {
         public String title(){return id.equals("miner")?"铁矿小人":label+"小人";}
         public int cost(){return advanced?4:8;}
         public int seconds(Settings c){
-            int base=family==Family.ORE||family==Family.MONSTER?c.ironSeconds():c.wheatSeconds();
+            int base=family==Family.ORE||family==Family.MONSTER||advanced&&family==Family.WATER?c.ironSeconds():c.wheatSeconds();
             return Math.max(1,base*percent/100);
         }
         public long period(Settings cfg,int level,Style style){
@@ -91,6 +92,12 @@ public final class Helpers {
         add(Family.ANIMAL,Material.MUTTON,"生羊肉",120,false);
         add(Family.ANIMAL,Material.INK_SAC,"墨囊",135,false);
         add(Family.ANIMAL,Material.HONEYCOMB,"蜜脾",180,true);
+        add(Family.WATER,Material.COD,"生鳕鱼",100,false);
+        add(Family.WATER,Material.SALMON,"生鲑鱼",120,false);
+        add(Family.WATER,Material.TROPICAL_FISH,"热带鱼",180,false);
+        add(Family.WATER,Material.PUFFERFISH,"河豚",220,false);
+        add(Family.WATER,Material.PRISMARINE_SHARD,"海晶碎片",140,true);
+        add(Family.WATER,Material.PRISMARINE_CRYSTALS,"海晶砂粒",175,true);
     }
     public static List<Job> all(){return List.copyOf(JOBS.values());}
     public static List<Job> family(Family f){return JOBS.values().stream().filter(j->j.family==f).toList();}
@@ -98,7 +105,7 @@ public final class Helpers {
     public static Job byProduct(String id){return PRODUCTS.get(id);}
     public static Job byMaterial(Material m){return MATERIALS.get(m);}
     public static boolean helper(String id){return JOBS.containsKey(id);}
-    public static boolean station(String id){return helper(id)||cn.craftwork.rules.Crafting.isStation(id);}
+    public static boolean station(String id){return id.equals("depot")||helper(id)||cn.craftwork.rules.Crafting.isStation(id);}
     public static String label(String product){var job=byProduct(product);return job==null?Items.name(product):job.label;}
     public static String duration(long ms){
         long sec=(ms+999)/1000;
@@ -107,7 +114,7 @@ public final class Helpers {
     }
     public static boolean valid(String kind,String product){
         var job=job(kind);
-        if(job==null)return cn.craftwork.rules.Crafting.isStation(kind)&&product.equals("wheat");
+        if(job==null)return station(kind)&&product.equals("wheat");
         return job.product.equals(product)||(kind.equals("farmer")&&cn.craftwork.rules.Breeding.CROPS.contains(product));
     }
     public static Style style(ItemStack it){

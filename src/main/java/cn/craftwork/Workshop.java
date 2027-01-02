@@ -24,6 +24,9 @@ public class Workshop extends JavaPlugin implements Listener {
     long timer;
     public boolean installed(String feature){return featureOwners.containsKey(feature);}
     public boolean on(String feature){return installed(feature)&&(feature.equals("guide")||cfg.on(feature));}
+    public boolean markedLight(Block block){
+        return on("magic")&&featureOwners.get("magic").markedLight(block);
+    }
     public boolean recipeOn(String id){
         return cn.craftwork.rules.Crafting.PRODUCTS.stream().anyMatch(p->p.id().equals(id)&&on(p.feature()));
     }
@@ -50,9 +53,11 @@ public class Workshop extends JavaPlugin implements Listener {
     }
     public void achieve(Player p,String event){
         if(p==null||!p.isOnline()||!cfg.in(p.getWorld())||done(p,event))return;
+        int slots=Camp.slots(this,p);
         p.getPersistentDataContainer().set(key("done_"+event),org.bukkit.persistence.PersistentDataType.BYTE,(byte)1);
         var guide=featureOwners.get("guide");
         if(guide!=null)guide.achieved(p,event);
+        if(slots<Camp.slots(this,p))msg(p,"营地扩建成功 · 小人名额 +1，现可放置 "+(slots+1)+" 名。");
     }
     public boolean dispatch(CommandSender sender,String action,String... args){
         for(var part:List.copyOf(modules))if(part.command(sender,action,args))return true;
@@ -130,7 +135,7 @@ public class Workshop extends JavaPlugin implements Listener {
         var item=id(event.getItemInHand());
         if(item.isEmpty())return;
         if(!cfg.in(event.getBlock().getWorld())){event.setCancelled(true);return;}
-        boolean ok=Helpers.helper(item)?on("helpers"):cn.craftwork.rules.Crafting.isStation(item)?recipeOn(item)
+        boolean ok=item.equals("depot")?on("supply"):Helpers.helper(item)?on("helpers"):cn.craftwork.rules.Crafting.isStation(item)?recipeOn(item)
             : item.equals("shaft")||item.equals("lamp")?on("industry"):item.startsWith("seed_")&&on("farm");
         if(!ok)event.setCancelled(true);
     }
@@ -191,13 +196,15 @@ public class Workshop extends JavaPlugin implements Listener {
                     line(p,name(route.field())+" ＋ "+name(route.hand())+" → "+name(route.result())+" · "+effect(route.result()));
                 }
                 line(p,"耕地播种，空手右键收获并自动留种。拿收获物点空炼药锅做饭。");
+                line(p,"副手放钓竿，在农牧页改装潮声钓竿。指南针点空炼药锅，选远行料理搭配收成与熟食。");
                 line(p,"同品种种子交配可换特性。拿铃铛点猪看它会寻菌还是随铃。");
             }
             case "industry"->{
                 msg(p,"把蒸汽锤、机械主轴、装配机在同一高度挨着排成直线。");
                 line(p,"蒸汽锤放"+inputs(cfg.processing().hammer())+"锻造主轴。用煤或木炭供汽。");
                 line(p, "装配机放"+inputs(cfg.processing().assembler())+"，每 "+cfg.cycle()+" 秒做一盏。拿铜矿灯右键装配机，再贴上红石块，常备 "+cfg.stock()+" 盏。");
-                line(p,"指南针点装配机选择纸、烟花火箭、箭、火把或铜矿灯。空手开桶，清空后挖掉收回。");
+                line(p,"指南针点装配机选纸、火箭、箭、火把、木棍、面包或铜矿灯。日用品可设库存上限。空手开桶，清空后收回。");
+                if(on("supply"))line(p,"指南针点装配机接入八格内自己的补给柜。煤仍放蒸汽锤，原料和成品走补给柜。");
                 line(p,"副手放镐或斧，/wf gear 消耗一根主轴即可改装，潜行连采或伐木。");
             }
             case "boss"->{
@@ -205,19 +212,23 @@ public class Workshop extends JavaPlugin implements Listener {
                 line(p,"手持小麦潜行右键南瓜开战。把它引到稻草人旁，趁绊住的五秒反击。");
                 line(p,"铜块上放高炉，手持煤炭潜行右键。躲开熔炉守卫的红圈，首胜得炉心火种。");
                 line(p,"海晶石上放钟，手持海带潜行右键。引回声潜王靠近钟并敲响，首胜得回声螺。");
+                line(p,"苔藓块上种盛开的杜鹃花丛，拿甜浆果潜行右键。倒计时回到绿圈，首胜得林风羽。");
                 line(p,"朋友直接出手加入。南瓜首胜领瓜王冠，手持潜行右键佩戴，/wf crown 取回。");
             }
             case "magic"->{
                 msg(p,"光杖右键获得 "+cfg.light()+" 秒夜视。对灯笼使用留下引路标记，潜行可清除。");
+                if(on("supply"))line(p,"补给柜顶放标记过的灯笼，旁边点燃营火，指南针点柜子开启萤火灶。");
                 line(p,"每隔八格内标记一盏，离第一盏五格内摇铃，沿线会依次闪光。");
                 line(p,"守夜灯阵 · 营火四面同高两格处各标记一盏灯，拿杖点燃着的营火。");
                 line(p,"指南针点标记的灯笼，紫水晶碎片和发光浆果各一份制作微光印记。可改装头盔或靴子。");
                 line(p,"激活守夜灯阵后，拿微光杖潜行右键空气打开随身工作台。");
             }
             case "helpers"->{
-                msg(p,"放下小人就开工，空手右键收货，空手潜行右键收回。最多同时放 "+cfg.limit()+" 个。");
+                msg(p,"放下小人就开工，空手右键收货，空手潜行右键收回。基础名额 "+cfg.limit()+" 个。");
                 line(p,"小麦每 "+cfg.wheatSeconds()+" 秒一份，粗铁每 "+cfg.ironSeconds()+" 秒一份。离线结算，库存满 "+cfg.capacity()+" 就停。");
                 line(p,"/wf minions 查看 "+Helpers.all().size()+" 种小人。基础用木棍，强化可选主轴提速或印记扩容。");
+                if(on("supply"))line(p,"/wf depot 制作补给柜，/wf camp 查看扩建。"+
+                    (p instanceof Player player?"你当前可放 "+Camp.slots(this,player)+" 名。":"可额外解锁 "+cfg.campBonus()+" 名。"));
                 line(p,"手持 "+cfg.upgrade()+" 份对应普通材料潜行右键升级。小麦小人清仓后可用收获过的种子换种。");
                 line(p,"小摊左上格放商品，留空格收款。朋友手持绿宝石潜行右键买一件。");
             }
@@ -234,14 +245,42 @@ public class Workshop extends JavaPlugin implements Listener {
             default->{
                 msg(p,"/wf 打开面板　/wf compass 补领指南针　/wf recipes 工作台配方");
                 line(p,"/wf next 下一步　/wf tasks 任务　/wf stations 我的工位　/wf minions 制作小人");
+                if(on("supply"))line(p,"/wf camp 营地扩建　 /wf depot 补给柜");
                 line(p,"/wf farm 种田做饭　 /wf helpers 小人与小摊");
-                line(p,"/wf industry 机器与工具　 /wf magic 微光装备　 /wf boss 三场首领战");
+                line(p,"/wf industry 机器与工具　 /wf magic 微光装备　 /wf boss 四场首领战");
                 line(p,"/wf mine 寻脉镐　 /wf go 界门　 /wf back 返程");
                 if(p.hasPermission("tinyworkshop.manage"))line(p,"管理 · /wf kit 试玩材料　 /wf reload 重载配置");
             }
         }
     }
     static void line(CommandSender p,String s){p.sendMessage(text(s,NamedTextColor.AQUA));}
+    void campKit(Player p){
+        var gifts=new ArrayList<ItemStack>();
+        if(on("supply"))gifts.add(make("depot"));
+        if(on("helpers")){
+            gifts.add(make("helper_cod"));gifts.add(make("helper_sugar_cane"));gifts.add(make("helper_gunpowder"));
+        }
+        if(on("industry")){
+            gifts.add(make("hammer"));gifts.add(make("shaft",2));gifts.add(make("assembler",2));
+            gifts.add(ItemStack.of(Material.COAL,8));gifts.add(ItemStack.of(Material.SUGAR_CANE,12));
+            gifts.add(ItemStack.of(Material.GUNPOWDER,12));
+        }
+        if(on("magic")){
+            gifts.add(make("wand"));gifts.add(ItemStack.of(Material.CAMPFIRE));gifts.add(ItemStack.of(Material.LANTERN));
+        }
+        if(on("farm")){
+            gifts.add(ItemStack.of(Material.FISHING_ROD));gifts.add(ItemStack.of(Material.COD,10));
+            gifts.add(ItemStack.of(Material.SALMON,4));gifts.add(ItemStack.of(Material.STRING,2));
+            gifts.add(ItemStack.of(Material.CAULDRON));gifts.add(produce("tide",2));
+        }
+        if(on("boss")){
+            gifts.add(ItemStack.of(Material.MOSS_BLOCK));gifts.add(ItemStack.of(Material.FLOWERING_AZALEA));
+            gifts.add(ItemStack.of(Material.SWEET_BERRIES,2));
+        }
+        if(gifts.isEmpty()){msg(p,"尚未启用相关玩法。");return;}
+        var result=Backpack.trade(p,List.of(),gifts);
+        msg(p,result==Backpack.Result.OK?"已给营地试用材料。/wf camp 查扩建，指南针点柜子管理。":"请先腾出背包空间，本次没有发放物品。");
+    }
     void kit(Player p){
         for(String key:cfg.recipes().keySet())if(recipeOn(key))give(p,make(key));
         if(on("magic")){give(p,ItemStack.of(Material.CAMPFIRE));give(p,ItemStack.of(Material.AMETHYST_SHARD,8));}
@@ -278,9 +317,12 @@ public class Workshop extends JavaPlugin implements Listener {
         if(page.equals("kit")){
             if(!(who instanceof Player p)){msg(who,"请在游戏里使用该指令");return true;}
             if(!cfg.in(p.getWorld())){msg(who,"这个世界未开启轻工坊");return true;}
-            kit(p);return true;
+            if(args.length==2&&args[1].equalsIgnoreCase("camp"))campKit(p);
+            else if(args.length==1)kit(p);
+            else msg(p,"使用 /wf kit 或 /wf kit camp。");
+            return true;
         }
-        if(Set.of("go","setgate","back","crown","books","compass","start","orders","next","stations","collect","menu").contains(page)){
+        if(Set.of("go","setgate","back","crown","books","compass","start","orders","camp","depot","next","stations","collect","menu").contains(page)){
             msg(who,"这项功能的插件未安装，/wf status 可查看。");return true;
         }
         var group=switch(page){
@@ -292,10 +334,11 @@ public class Workshop extends JavaPlugin implements Listener {
         return true;
     }
     @Override public List<String> onTabComplete(CommandSender s,Command c,String alias,String[] a){
+        if(a.length==2&&a[0].equals("kit")&&s.hasPermission("tinyworkshop.manage")&&"camp".startsWith(a[1]))return List.of("camp");
         if(a.length==2&&(a[0].equals("go")||a[0].equals("setgate")&&s.hasPermission("tinyworkshop.manage")))
             return List.of("sea","forest","sky").stream().filter(t->t.startsWith(a[1])).toList();
         if(a.length!=1)return List.of();
-        var values=new ArrayList<>(List.of("menu","help","compass","next","start","orders","awards","stations","collect","status",
+        var values=new ArrayList<>(List.of("menu","help","compass","next","start","orders","awards","camp","depot","stations","collect","status",
             "recipes","farm","crops","helpers","minions","pack","tasks","gear","sigil","layout","industry","magic","ward","boss","wild","crown","mine","gates","go","back"));
         if(s.hasPermission("tinyworkshop.manage"))values.addAll(List.of("reload","kit","setgate"));
         return values.stream().filter(x->x.startsWith(a[0].toLowerCase(Locale.ROOT))).toList();

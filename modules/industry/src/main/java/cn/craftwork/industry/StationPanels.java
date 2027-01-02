@@ -26,7 +26,7 @@ final class StationPanels {
             &&p.getLocation().distanceSquared(b.getLocation().clone().add(.5,.5,.5))<=36
             &&a.block()!=null&&sites.find(b)==a;
     }
-    private Runnable checked(Node a,Player p,Block b,Runnable action){
+    Runnable checked(Node a,Player p,Block b,Runnable action){
         return ()->{
             if(!valid(a,p,b)||!a.mine(p)){
                 p.closeInventory();msg(p,"请靠近自己的工位，再重新打开。");return;
@@ -34,7 +34,7 @@ final class StationPanels {
             action.run();
         };
     }
-    private Panel.Button button(int slot,Material icon,String model,String label,Runnable action,String... notes){
+    static Panel.Button button(int slot,Material icon,String model,String label,Runnable action,String... notes){
         return new Panel.Button(slot,icon,model,label,List.of(notes),action);
     }
     boolean show(Player p,Block b){
@@ -59,6 +59,9 @@ final class StationPanels {
                     sites.buy(p,b,offer);
                 },"从背包扣一颗绿宝石","若商品已更换则不成交")));
             return true;
+        }
+        if(a.kind.equals("depot")){
+            new DepotPanels(this,sites,a,p,b).show(false);return true;
         }
         List<Panel.Button> buttons=new ArrayList<>();
         Runnable refresh=checked(a,p,b,()->show(p,b));
@@ -125,16 +128,29 @@ final class StationPanels {
                     }),"需随身带一粒对应种子，不消耗","清空库存后可换种，重新计时"));
                 }
             }
+
         }else{
             boolean stall=a.kind.equals("stall");
             String status=stall?"左上格商品 · 每件收一颗绿宝石":sites.machines.status(a,b,core.cfg);
             buttons.add(button(20,stall?Material.EMERALD:Material.REDSTONE,"machine_status","当前状态",refresh,
-                status,stall?"留出空格收款":a.kind.equals("hammer")?"蒸汽余量 "+a.charge+" 次":a.plan.detail(core.cfg)+(a.limit>0?" · 常备 "+a.limit+" 盏":" · 连续生产")));
+                status,stall?"留出空格收款":a.kind.equals("hammer")?"蒸汽余量 "+a.charge+" 次":a.plan.detail(core.cfg)+(a.limit==0?" · 连续生产":a.plan==Assembly.LAMP?" · 常备 "+a.limit+" 盏":" · 上限 "+a.limit)));
             buttons.add(button(22,Material.BARREL,"storage","打开木桶",checked(a,p,b,
                 ()->p.openInventory(((Barrel)b.getState()).getInventory())),"› 装入材料或取出成品"));
             if(a.kind.equals("assembler")&&core.on("industry")){
                 buttons.add(button(31,a.plan.icon,"select_plan","更换产品 · "+a.plan.label(),
-                    checked(a,p,b,()->plans(a,p,b)),a.plan.detail(core.cfg),"› 可选择铜矿灯、纸、烟花火箭、箭或火把"));
+                    checked(a,p,b,()->plans(a,p,b)),a.plan.detail(core.cfg),"› 选择铜矿灯、纸、火箭、箭、火把、木棍或面包"));
+            }
+            if(a.kind.equals("assembler")&&(!a.supply.isEmpty()||core.on("industry")&&core.on("supply")))
+                connection(a,p,b,buttons);
+            if(a.kind.equals("assembler")&&core.on("industry")&&a.plan!=Assembly.LAMP){
+                int prior=a.limit;
+                var plan=a.plan;
+                int next=Assembly.LIMITS.get((Assembly.LIMITS.indexOf(prior)+1)%Assembly.LIMITS.size());
+                buttons.add(button(24,Material.COMPARATOR,"ceiling","上限 "+Assembly.ceiling(prior)+" → "+Assembly.ceiling(next),
+                    checked(a,p,b,()->{
+                        if(a.plan==plan&&a.limit==prior&&core.on("industry")){a.limit=next;sites.changed();}
+                        show(p,b);
+                    }),"只补完整一批，不会超过上限","按出货容器里的同款成品计数，无需红石块"));
             }
             if(a.kind.equals("assembler")&&core.on("industry")&&a.plan==Assembly.LAMP){
                 int prior=a.limit;
@@ -157,7 +173,7 @@ final class StationPanels {
         List<Panel.Button> buttons=new ArrayList<>();
         var previous=a.plan;
         buttons.add(button(4,Material.PISTON,"products","正在装配 · "+a.plan.label(),null,
-            "切换会取消补灯，原料与成品留在桶里"));
+            "切换会清除常备上限，物品留在原处"));
         int i=0;
         for(var plan:Assembly.values()){
             buttons.add(button(19+i++,plan.icon,"plan_"+plan.key(),(previous==plan?"✓ ":"")+plan.detail(core.cfg),
@@ -193,4 +209,27 @@ final class StationPanels {
             }),"保留库存、等级和当前进度"),
             button(24,Material.ARROW,"cancel","取消",checked(a,p,b,()->show(p,b)))));
     }
+    private void connection(Node a,Player p,Block b,List<Panel.Button> buttons){
+        String current=a.supply;
+        boolean connect=current.isEmpty();
+        var target=connect?sites.depots.candidate(a,b):sites.all.get(current);
+        var pos=target==null?null:target.block();
+        String hint=pos==null||!connect&&sites.depots.linked(a,b)==null?
+            (connect?"八格内没有自己的补给柜":"原柜缺失或未加载，装配暂停"):
+            "补给柜  "+pos.getX()+" "+pos.getY()+" "+pos.getZ();
+        buttons.add(button(33,Material.BARREL,"connect",connect?"接入补给柜":"断开补给柜",
+            checked(a,p,b,()->{
+                if(!current.equals(a.supply)||p.getGameMode()!=GameMode.SURVIVAL){
+                    msg(p,"请在生存模式重新打开。");return;
+                }
+                if(connect){
+                    if(!core.on("industry")||!core.on("supply")||target==null||target!=sites.depots.candidate(a,b)){
+                        msg(p,"请先在八格内放自己的补给柜，再点装配机。");show(p,b);return;
+                    }
+                    a.supply=target.token;
+                }else a.supply="";
+                sites.changed();show(p,b);
+            }),hint,"连接后原料与成品都走柜子，燃料仍放锤中"));
+    }
+
 }

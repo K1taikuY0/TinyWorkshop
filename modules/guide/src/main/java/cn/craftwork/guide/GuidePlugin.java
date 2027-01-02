@@ -173,13 +173,15 @@ public class GuidePlugin extends WorkshopModule implements Listener,Panel {
     }
     @Override protected boolean command(CommandSender sender,String act,String[] args){
         if(!(sender instanceof Player p)||!Set.of("","menu","next","start","compass","books","stations","collect",
-            "orders","recipes","crops","gates","ward","bosses","farm","industry","layout","tasks","minions","pack","gear","sigil","helpers","magic","boss","mine","awards").contains(act))return false;
+            "camp","depot","orders","recipes","crops","gates","ward","bosses","farm","industry","layout","tasks","minions","pack","gear","sigil","helpers","magic","boss","mine","awards").contains(act))return false;
         if(!available(p)){msg(p,"请在已开启工坊的世界以非旁观模式使用。");return true;}
         switch(act){
             case "books","compass"->issue(p,true);
             case "start"->menus.starter(p);
             case "next"->menus.step(p,paths.next(p));
             case "layout"->{msg(p,pages.toggle(p)?"本次登录使用精简格子面板":"本次登录优先使用文字面板");menus.home(p);}
+            case "camp"->{if(core.on("supply")&&core.on("helpers"))menus.camp.progress(p);else menus.home(p);}
+            case "depot"->{if(core.on("supply"))menus.camp.depot(p);else menus.home(p);}
             case "tasks"->menus.tasks(p);
             case "minions"->{if(core.on("helpers"))menus.desk.catalog(p);else menus.home(p);}
             case "pack"->menus.pack(p);

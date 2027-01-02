@@ -36,12 +36,22 @@ final class StationStore {
                 node.level = data.getInt(prefix+"level", 1);
                 node.style = Helpers.Style.parse(data.getString(prefix+"style","basic"));
                 node.plan = Assembly.valueOf(data.getString(prefix+"plan","lamp").toUpperCase(Locale.ROOT));
+                node.supply = data.getString(prefix+"supply","");
+                node.paused = data.getBoolean(prefix+"paused",false);
+                node.reserve = data.getInt(prefix+"reserve",0);
+                node.stove = data.getBoolean(prefix+"stove",false);
+                node.cursor = data.getInt(prefix+"cursor",0);
+                if(!node.supply.isEmpty())UUID.fromString(node.supply);
                 node.limit = data.getInt(prefix+"limit", 0);
                 node.charge = data.getInt(prefix+"charge", 0);
                 node.store = new Production.Stock(data.getInt(prefix+"stock", 0), data.getLong(prefix+"tick", now));
                 if (node.level < 1 || node.limit < 0 || node.charge < 0 || node.store.count() > 1024 ||
-                        node.plan!=Assembly.LAMP&&(!kind.equals("assembler")||node.limit!=0) ||
+                        node.plan!=Assembly.LAMP&&(!kind.equals("assembler")||!Assembly.LIMITS.contains(node.limit)) ||
                         node.style!=Helpers.Style.BASIC&&!Helpers.helper(kind) ||
+                        !node.supply.isEmpty()&&!kind.equals("assembler") ||
+                        !kind.equals("depot")&&(node.paused||node.reserve!=0||node.stove||node.cursor!=0) ||
+                        node.reserve!=0&&node.reserve!=8&&node.reserve!=16 ||
+                        node.cursor<0||node.cursor>=Supplies.DISHES.size() ||
                         !Helpers.valid(kind,node.product))
                     throw new IllegalArgumentException("工位数据超出范围");
                 if (!node.position.isEmpty()) {
@@ -72,6 +82,11 @@ final class StationStore {
             data.set(prefix+"tick", node.store.tick());
             data.set(prefix+"charge", node.charge);
             data.set(prefix+"limit", node.limit);
+            if(!node.supply.isEmpty())data.set(prefix+"supply",node.supply);
+            if(node.paused)data.set(prefix+"paused",true);
+            if(node.stove)data.set(prefix+"stove",true);
+            if(node.reserve!=0)data.set(prefix+"reserve",node.reserve);
+            if(node.cursor!=0)data.set(prefix+"cursor",node.cursor);
             if(node.plan!=Assembly.LAMP)data.set(prefix+"plan",node.plan.key());
             if(node.style!=Helpers.Style.BASIC)data.set(prefix+"style",node.style.name().toLowerCase(Locale.ROOT));
         }

@@ -16,13 +16,13 @@ final class HelperDesk {
     HelperDesk(Workshop core,Menus menus){this.core=core;this.menus=menus;}
     void catalog(Player p){
         var s=menus.page(p,"制作小人",()->menus.lane(p,"helpers"));
-        int limit=core.cfg.limit();
+        int limit=Camp.slots(core,p);
         s.head("先选材料，同时可放置 "+limit+" 个小人。","基础用木棍。进阶用主轴或印记，任选一件。");
         int i=0;
         for(var f:Family.values()){
             var list=Helpers.family(f);
             long ready=list.stream().filter(job->canMake(p,job)).count();
-            s.nav(19+i*2,f.icon,"family_"+f.name().toLowerCase(Locale.ROOT),f.label+" · "+list.size()+" 种",
+            s.nav(i==4?29:19+i*2,f.icon,"family_"+f.name().toLowerCase(Locale.ROOT),f.label+" · "+list.size()+" 种",
                 ()->family(p,f),ready>0?"✓ 可制作 "+ready+" 种":"先取得对应原料","› "+list.getFirst().label()+"、"+list.get(1).label()+"等");
             i++;
         }

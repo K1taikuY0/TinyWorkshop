@@ -19,13 +19,13 @@ items=[
     ('hammer','蒸汽锤','BARREL'),('assembler','装配机','BARREL'),('stall','小摊','BARREL'),
     ('lamp','铜矿灯','LANTERN'),('shaft','机械主轴','IRON_BARS'),('wand','微光杖','BLAZE_ROD'),
     ('magnet','磁铁矿','FLINT'),('crown','瓜王冠','CARVED_PUMPKIN'),('ember','炉心火种','BLAZE_POWDER'),
-    ('shell','回声螺','NAUTILUS_SHELL')]
+    ('shell','回声螺','NAUTILUS_SHELL'),('plume','林风羽','FEATHER'),('depot','补给柜','BARREL')]
 for item in items:add(*item,'items','1')
 extra=[]
 for key,screen in pages.items():
     if key.startswith('make_helper_'):
         extra.append((key.removeprefix('make_'),screen['heading'],'BARREL'))
-assert len(extra)==40
+assert len(extra)==46
 for item in extra:add(*item,'items','2')
 items.extend(extra)
 add('seed_wheat','改良小麦种子','WHEAT_SEEDS','seeds')
@@ -35,6 +35,8 @@ for kind in ['honey','glow','tide','leaf','buoy','firefly']:
     add('seed_'+kind,label,'WHEAT_SEEDS','seeds')
     add('crop_'+kind,label.removesuffix('种子'),'DRIED_KELP' if kind in ('tide','leaf','firefly') else 'WHEAT','crops')
     add('meal_'+kind,page['25']['label'],'BREAD','meals')
+for kind,title in [('coast','海岸饭团'),('ridge','山行便当'),('dusk','暮光鱼排')]:
+    add('meal_'+kind,title,'BREAD','meals')
 seen=defaultdict(list)
 for page in pages.values():
     for c in page['slots'].values():
@@ -78,4 +80,5 @@ with (out/'models.csv').open('w',encoding='utf-8-sig',newline='') as f:
 (out/'models.json').write_text(json.dumps(ordered,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
 (out/'art.example.yml').write_text('# 等模型和客户端资源包就绪后，再取消对应行的注释。\n'+''.join(
     '# '+r["id"]+': '+r["model"]+'\n' for r in ordered),encoding='utf-8',newline='\n')
-print(len(items)+19,'item IDs,',len(rows)-len(items)-19,'menu IDs,',sum(r["priority"]=='1' for r in ordered),'first priority')
+item_count=sum(r['source']=='物品' for r in ordered)
+print(item_count,'item IDs,',len(rows)-item_count,'menu IDs,',sum(r["priority"]=='1' for r in ordered),'first priority')

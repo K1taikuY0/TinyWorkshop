@@ -10,12 +10,13 @@ import org.bukkit.World;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 public record Settings(Set<String> enabled,Set<String> worlds,boolean join,
-    int limit,int wheatSeconds,int ironSeconds,int capacity,int upgrade,int maxLevel,
+    int limit,int campBonus,int wheatSeconds,int ironSeconds,int capacity,int upgrade,int maxLevel,
     int cycle,int stock,int coal,int light,int cooldown,
     double health,double damage,int rest,int timeout,int minY,int maxY,int mineralChance,int wildPercent,
     Breeding breeding,Processing processing,Map<String,Crafting.Shape> recipes) {
 
     public boolean recipeEnabled(String id) {
+        if(id.equals("depot"))return on("supply");
         if(Helpers.helper(id))return on("helpers");
         return Crafting.PRODUCTS.stream().anyMatch(p -> p.id().equals(id) && on(p.feature()));
     }
@@ -30,6 +31,10 @@ public record Settings(Set<String> enabled,Set<String> worlds,boolean join,
             if(!y.isBoolean("enabled."+key))throw new IllegalArgumentException("缺少 enabled."+key);
             if(y.getBoolean("enabled."+key))enabled.add(key);
         }
+        if(y.contains("enabled.supply")&&!y.isBoolean("enabled.supply"))throw new IllegalArgumentException("检查 enabled.supply");
+        if(y.getBoolean("enabled.supply",enabled.contains("helpers")))enabled.add("supply");
+        int limit=n(y,"helpers.limit",1,100);
+        int bonus=y.contains("helpers.camp-bonus")?n(y,"helpers.camp-bonus",0,2):limit==3?2:0;
         int wild=y.contains("wild.chance-percent")?n(y,"wild.chance-percent",0,100):8;
         if(y.contains("enabled.wild")&&!y.isBoolean("enabled.wild"))throw new IllegalArgumentException("检查 enabled.wild");
         if(wild>0&&y.getBoolean("enabled.wild",enabled.contains("boss")))enabled.add("wild");
@@ -55,7 +60,7 @@ public record Settings(Set<String> enabled,Set<String> worlds,boolean join,
         int minY=n(y,"mining.min-y",-2048,2048),maxY=n(y,"mining.max-y",-2048,2048);
         if(minY>maxY)throw new IllegalArgumentException("最低矿层不能高于最高矿层");
         return new Settings(Set.copyOf(enabled),Set.copyOf(y.getStringList("worlds")),y.getBoolean("show-join-tip"),
-          n(y,"helpers.limit",1,100),n(y,"helpers.wheat-seconds",1,86400),
+          limit,bonus,n(y,"helpers.wheat-seconds",1,86400),
           n(y,"helpers.iron-seconds",1,86400),n(y,"helpers.capacity",1,512),
           n(y,"helpers.upgrade-cost",1,64),n(y,"helpers.max-level",1,20),
           n(y,"industry.cycle-seconds",1,3600),n(y,"industry.default-stock",1,64),

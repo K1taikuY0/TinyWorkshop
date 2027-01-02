@@ -28,20 +28,26 @@ final class MachineRunner {
         if (!settings.on("industry")) return "工业已暂停";
         boolean assembler=machine.kind.equals("assembler");
         var recipe=assembler?machine.plan.recipe(settings):settings.processing().hammer();
-        Inventory inventory = barrel.getInventory();
+        boolean linked=assembler&&!machine.supply.isEmpty();
+        var source=linked?stations.depots.linked(machine,block):barrel;
+        if(source==null)return "补给柜断开 · 恢复原柜或手动解绑";
+        Inventory inventory = source.getInventory();
         var slots = new ArrayList<Processing.Slot>();
         int stock = 0;
+        boolean capped=assembler&&machine.limit>0&&machine.plan!=Assembly.LAMP;
+        var model=capped?machine.plan.product():null;
         var contents = inventory.getStorageContents();
         for (int i=0; i<contents.length; i++) {
             var item = contents[i];
             if (item == null || item.getType().isAir()) continue;
-            if (machine.limit > 0 && id(item).equals(recipe.output())) stock += item.getAmount();
+            if (machine.limit > 0 && (capped?item.isSimilar(model):id(item).equals(recipe.output()))) stock += item.getAmount();
             String material = item.getType().name();
             if (recipe.ingredients().containsKey(material) && plain(item,item.getType()))
                 slots.add(new Processing.Slot(i, material, item.getAmount()));
         }
+        if(capped&&stock+machine.plan.count>machine.limit)return "整批将超上限 · "+stock+"/"+machine.limit;
         if (machine.limit>0 && stock>=machine.limit) return "常备已满 · "+stock+"/"+machine.limit;
-        if (machine.limit>0 && !poweredByRedstone(block)) return "装配机旁缺红石块";
+        if (!capped && machine.limit>0 && !poweredByRedstone(block)) return "装配机旁缺红石块";
         var cost=recipe.reserve(slots);
         if (cost.isEmpty()) {
             if (run) return "";
@@ -63,7 +69,8 @@ final class MachineRunner {
         var p=org.bukkit.Bukkit.getPlayer(machine.owner);
         if (p!=null && p.getWorld().equals(block.getWorld())){
             stations.plugin.achieve(p,!assembler?"forge":machine.plan==Assembly.LAMP?"assemble":"supplies");
-            if (recipe.usesShaft()&&machine.limit>0)stations.plugin.achieve(p,"restock");
+            if(linked)stations.plugin.achieve(p,"linked_batch");
+            if (recipe.usesShaft()&&!capped&&machine.limit>0)stations.plugin.achieve(p,"restock");
         }
         return "完成";
     }

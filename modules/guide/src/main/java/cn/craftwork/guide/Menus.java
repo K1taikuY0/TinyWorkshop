@@ -17,8 +17,9 @@ final class Menus {
     private final Paths paths;
     private final Orders jobs;
     final HelperDesk desk;
+    final CampPages camp;
     Menus(GuidePlugin guide,Workshop core,Paths paths,Orders jobs){
-        this.guide=guide;this.core=core;this.paths=paths;this.jobs=jobs;this.desk=new HelperDesk(core,this);
+        this.guide=guide;this.core=core;this.paths=paths;this.jobs=jobs;this.desk=new HelperDesk(core,this);this.camp=new CampPages(core,this);
     }
     Screen page(Player p,String title,Runnable back){
         var s=new Screen(guide,p,title);
@@ -78,6 +79,7 @@ final class Menus {
         s.nav(24,Material.EXPERIENCE_BOTTLE,"awards","里程碑奖励",()->awards(p));
         s.nav(30,Material.CRAFTING_TABLE,"recipes","工作台配方",()->recipes(p));
         s.nav(31,Material.CHEST,"pack","背包压块",()->pack(p));
+        if(core.on("supply")&&core.on("helpers"))s.nav(38,Material.CAMPFIRE,"camp","营地扩建 · "+Camp.slots(core,p)+" 个",()->camp.progress(p));
         s.nav(32,Material.SPYGLASS,"help","操作与反馈",()->help(p));
         s.open(p);
     }
@@ -97,12 +99,17 @@ final class Menus {
                 }
                 stationLink(p,s,23);
                 s.nav(25,Material.CHEST,"pack","背包压块",()->pack(p));
+                if(core.on("supply")){
+                    s.nav(29,Material.BARREL,"depot","补给柜 · 制作",()->camp.depot(p));
+                    if(core.on("helpers"))s.nav(33,Material.CAMPFIRE,"camp","营地扩建",()->camp.progress(p));
+                }
                 if(core.on("trade"))s.nav(31,Material.EMERALD,"recipe_stall","小摊与交易",()->step(p,paths.byId("trade")));
             }
             case "farm"->{
                 if(core.on("farm")){
                     s.nav(19,Material.SUNFLOWER,"crops","杂交 · 六种收成",()->crops(p));
                     s.nav(21,Material.CAULDRON,"cook","料理与效果",()->food(p));
+                    s.nav(29,Material.FISHING_ROD,"fish","钓鱼与水产",()->camp.fishing(p));
                     s.nav(23,Material.IRON_HOE,"hoe","原版作物补种",()->replant(p));
                 }
                 if(core.on("animals"))s.nav(25,Material.CARROT,"pig","养猪与特长",()->step(p,paths.byId("pig")));
@@ -112,12 +119,14 @@ final class Menus {
                 s.nav(21,Material.CRAFTING_TABLE,"recipes","工业配方",()->industrialRecipes(p));
                 s.nav(23,Material.IRON_PICKAXE,"gear","机械工具",()->equipment(p,false));
                 stationLink(p,s,25);
+                if(core.on("supply"))s.nav(29,Material.BARREL,"supply_line","接入补给柜",()->camp.line(p));
             }
             case "magic"->{
                 s.nav(19,Material.BLAZE_ROD,"recipe_wand","微光杖配方",()->recipe(p,"wand",()->lane(p,"magic")));
                 s.nav(21,Material.AMETHYST_SHARD,"sigil","制作微光印记",()->sigil(p));
                 s.nav(23,Material.CAMPFIRE,"ward","守夜灯阵摆法",()->ward(p));
                 s.nav(25,Material.IRON_HELMET,"magic_gear","微光装备",()->equipment(p,true));
+                if(core.on("supply"))s.nav(33,Material.CAMPFIRE,"stove_guide","萤火灶摆法",()->camp.stove(p));
                 if(core.done(p,"ward"))s.nav(29,Material.CRAFTING_TABLE,"portable","已解锁随身工作台",null,
                     "生存模式，微光杖潜行右键空气。");
             }
@@ -164,6 +173,11 @@ final class Menus {
             ()->recipe(p,g.recipe(),()->step(p,g)),"› 查看九宫格");
         switch(g.id()){
             case "helper","enhance"->s.nav(33,Material.BARREL,"minions","进入小人制作",()->desk.catalog(p));
+            case "depot_delivery","ready"->s.nav(33,Material.BARREL,"depot","制作补给柜",()->camp.depot(p));
+            case "linked_batch"->s.nav(33,Material.PISTON,"supply_line","查看接线",()->camp.line(p));
+            case "stove"->s.nav(33,Material.CAMPFIRE,"stove_guide","萤火灶摆法",()->camp.stove(p));
+            case "field_meal"->s.nav(33,Material.COOKED_COD,"field_meals","查看远行食谱",()->camp.meals(p));
+            case "fishing"->s.nav(33,Material.FISHING_ROD,"fish","钓鱼与水产",()->camp.fishing(p));
             case "supplies"->s.nav(33,Material.PAPER,"products","查看装配产品",()->products(p));
             case "compact"->s.nav(33,Material.CHEST,"pack","背包压块",()->pack(p));
             case "replant"->s.nav(33,Material.IRON_HOE,"hoe","补种说明",()->replant(p));
@@ -275,7 +289,8 @@ final class Menus {
     }
     void products(Player p){
         var s=page(p,"装配机产品",()->line(p)).head("指南针对装配机右键，选择产品后放入原料。",
-            "每 "+core.cfg.cycle()+" 秒消耗 1 次蒸汽，产物放回装配机。");
+            "每 "+core.cfg.cycle()+" 秒消耗 1 次蒸汽，成品放回原料所在的桶。",
+            "日用品可设 24、48、96 上限，整批装不下就停。");
         int slot=19;
         for(var plan:Assembly.values())
             s.nav(slot++,plan.icon,"plan_"+plan.key(),plan.detail(core.cfg),null);
@@ -408,6 +423,7 @@ final class Menus {
             var reward=switch(goal.id()){
                 case "pumpkin"->"crown";
                 case "forge_boss"->"ember";
+                case "grove_boss"->"plume";
                 default->"shell";
             };
             s.button(slot,goal.icon(),"goal_"+goal.id(),goal.title(),GOLD,()->step(p,goal),
@@ -416,6 +432,7 @@ final class Menus {
                 switch(reward){
                     case "crown"->"潜行右键佩戴 · /wf crown 取下";
                     case "ember"->"右键给八格内队友急迫";
+                    case "plume"->"右键给八格内队友缓降";
                     default->"右键给八格内队友水下呼吸与夜视";
                 });
             slot+=2;
@@ -536,6 +553,7 @@ final class Menus {
         int i=0;for(var pair:core.cfg.breeding().routes()){
             String kind=pair.result();s.nav(19+i++,Material.BREAD,"meal_"+kind,name(kind)+" → "+name("meal_"+kind),null,effect(kind));
         }
+        s.nav(29,Material.COOKED_COD,"field_meals","远行料理 · 三种",()->camp.meals(p));
         s.nav(31,Material.WHEAT_SEEDS,"crops","查杂交来源",()->crops(p));s.open(p);
     }
     void replant(Player p){

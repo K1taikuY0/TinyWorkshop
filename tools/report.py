@@ -81,8 +81,8 @@ td,th{padding:12px 13px;vertical-align:top;text-align:left;border-bottom:1px sol
 th{background:#e5f0ea;color:#26584a;font-weight:700}td:first-child{font-weight:600;color:var(--accent);min-width:115px}tr:last-child td{border-bottom:none}tbody tr:nth-child(even){background:#f8faf7}
 @media(max-width:650px){body{font-size:15px}nav div,main,header div{padding-left:12px;padding-right:12px}header div{padding-top:20px;padding-bottom:18px}section{padding:17px 13px;margin-top:13px}h2{font-size:21px}h3{font-size:17px}nav a{padding:5px 11px;font-size:13px}td,th{padding:9px;font-size:14px;min-width:110px}table{min-width:535px}td:first-child{min-width:90px}.scroll{margin-right:-5px}header p{font-size:13px}}
 @media print{body{background:white;color:black;font-size:11pt}header,section{background:white;color:black;border:none}nav,header p,small{display:none}section{padding:0;margin:12pt 0}h2,h3{break-after:avoid}td,th{font-size:9pt;padding:5pt;min-width:0}tr{break-inside:avoid}.scroll{overflow:visible}code{white-space:normal}main{padding:0}}
-</style><header><div><small>TINYWORKSHOP　/　0.1.0 — 0.3.0</small>
-<h1>轻工坊 · 版本报告</h1><p>5 个版本　·　物品与配方　·　现场操作　·　升级和测试记录</p></div></header>
+</style><header><div><small>TINYWORKSHOP　/　0.1.0 — 0.4.0</small>
+<h1>轻工坊 · 版本报告</h1><p>6 个版本　·　物品与配方　·　现场操作　·　升级和测试记录</p></div></header>
 <nav><div>__MENU__</div></nav><main>__BODY__</main></html>"""
 target.parent.mkdir(exist_ok=True)
 target.write_text(template.replace('__MENU__',''.join(menu)).replace('__BODY__',''.join(body)),encoding='utf-8',newline='\n')

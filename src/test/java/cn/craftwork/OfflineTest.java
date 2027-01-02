@@ -228,7 +228,7 @@ public class OfflineTest {
         assertEquals(54,top(who).getSize());
         assertTrue(displayed(who).contains("小人  制作"));assertEquals(6,Arrays.stream(top(who).getContents()).filter(i->i!=null&&!i.getType().isAir()&&i.getType()!=Material.CYAN_STAINED_GLASS_PANE&&i.getType()!=Material.BARRIER).count());
         assertTrue(displayed(who).contains("领取开局材料"));
-        assertEquals(29,guide.paths.steps().size());
+        assertEquals(36,guide.paths.steps().size());
         click(who,4);assertTrue(displayed(who).contains("确认领取"));
         press(who,31,ClickType.LEFT);press(who,31,ClickType.LEFT);ticks(1);
         assertTrue(guide.orders.started(who));assertFalse(guide.orders.start(who));
@@ -518,7 +518,7 @@ public class OfflineTest {
         owner.closeInventory();
     }
     @Test @Order(65) void snapshotTheActualChestScreens() throws Exception{MenuSamples.capture();}
-    @Test @Order(99) void optionalLeavesCanBeRemovedWithoutOpeningOtherPlayersStorage(){
+    @Test @Order(999) void optionalLeavesCanBeRemovedWithoutOpeningOtherPlayersStorage(){
         var who=server.addPlayer("Standalone");ticks(2);
         var b=world.getBlockAt(220,70,194);b.getChunk().load();who.teleport(b.getLocation());
         place(who,b,Material.BARREL,make("hammer"));inv(b).setItem(0,ItemStack.of(Material.GOLD_INGOT));
@@ -601,7 +601,7 @@ public class OfflineTest {
             assertFalse(w.done(who,tech?"inscribe":"forge"));
             // Simulate the remaining completed goals only for checking milestone availability.
             for(var goal:guide.paths.steps())if(!goal.id().equals("trade"))w.achieve(who,goal.id());
-            assertEquals(22,guide.paths.completed(who));assertTrue(guide.orders.award(who,Orders.PRIZES.getLast()));
+            assertEquals(28,guide.paths.completed(who));assertTrue(guide.orders.award(who,Orders.PRIZES.getLast()));
             assertTrue(bag.contains(Material.NAME_TAG,2));assertFalse(guide.orders.award(who,Orders.PRIZES.getLast()));
         }finally{Files.writeString(config,original);reload();}
     }
@@ -634,4 +634,37 @@ public class OfflineTest {
     @Test @Order(84) void pageActionsArePersonalSingleUseAndDiscardedAfterClosing(){GuideCases.pages();}
     @Test @Order(85) void starterToFirstHelperFromJustThreeChoices(){GuideCases.startHere();}
     @Test @Order(86) void allJobsHaveRealOutputsAndLimits(){IndustryCases.allProducts();}
+    @Test @Order(87) void fullIndustrialCampWithoutMagic()throws Exception{SupplyCases.singleRoute(true);}
+    @Test @Order(88) void fullMagicCampWithoutIndustry()throws Exception{SupplyCases.singleRoute(false);}
+    @Test @Order(89) void nearestOwnerAndPartialCapacity(){SupplyCases.pickup();}
+
+    @Test @Order(90) void twoAssemblersOneHammerAndOneCabinet(){SupplyCases.linkedChain();}
+    @Test @Order(91) void partialKitsAndSpecificRocketPower(){SupplyCases.refill();}
+    @Test @Order(92) void storeOnlyPlainMatchesOutsideHotbar(){SupplyCases.tidy();}
+
+    @Test @Order(93) void allSevenDishesAreBoundedAndFair(){SupplyCases.stove();}
+    @Test @Order(94) void staleAndForeignCabinetActionsAreRejected(){SupplyCases.stale();}
+    @Test @Order(95) void legacyConfigAndCabinetSettings(@org.junit.jupiter.api.io.TempDir Path dir)throws Exception{SupplyCases.persist(dir);}
+
+    @Test @Order(96) void groveShelterRewardAndBystanders(){AdventureCases.grove();}
+    @Test @Order(97) void fieldKitchenAndEffects(){FarmCases.meals();}
+    @Test @Order(98) void tideRodKeepsNameWearAndEnchant(){FarmCases.rod();}
+    @Test @Order(99) void actualCatchOnlyAndRodModifier(){FarmCases.catchFish();}
+
+    @Test @Order(100) void batchLimitsAndNewRecipes(@org.junit.jupiter.api.io.TempDir Path dir)throws Exception{SupplyCases.caps(dir);}
+    @Test @Order(101) void adminCampKitDoesNotDropOrPartiallyPay(){
+        var who=server.addPlayer("CampAdmin");ticks(2);var bag=who.getInventory();bag.clear();
+        who.performCommand("wf kit camp");assertEquals(0,Backpack.tagged("depot",1).have(who));
+        who.setOp(true);
+        try{
+            full(who);bag.setItem(8,null);who.performCommand("wf kit camp");
+            assertEquals(0,Backpack.tagged("depot",1).have(who));assertNull(bag.getItem(8));
+            bag.clear();who.performCommand("wf kit camp");
+            assertEquals(1,Backpack.tagged("depot",1).have(who));assertEquals(2,Backpack.tagged("assembler",1).have(who));
+            assertEquals(1,Backpack.tagged("helper_cod",1).have(who));
+            assertTrue(bag.contains(Material.CAMPFIRE));assertTrue(bag.contains(Material.FLOWERING_AZALEA));
+        }finally{who.setOp(false);}
+    }
+
+    @Test @Order(102) void disablingSupplyFreezesButKeepsExistingInventory()throws Exception{SupplyCases.disabled();}
 }
