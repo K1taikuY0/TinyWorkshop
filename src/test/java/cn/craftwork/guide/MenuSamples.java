@@ -91,7 +91,7 @@ public final class MenuSamples {
                     case "tool"->"gear";case "inscribe"->"sigil";case "compact"->"pack";
                     case "supplies"->"products";case "depot_delivery","ready"->"depot";
                     case "fishing"->"fishing";case "field_meal"->"meals";
-                    case "linked_batch"->"supply_line";case "stove"->"stove";
+                    case "solar"->"solar";case "linked_batch"->"supply_line";case "stove"->"stove";
                     default->switch(id){
                         case "helpers"->"stations";case "farm"->"crops";case "industry"->"line";
                         case "adventure"->"bosses";default->"ward";
@@ -103,7 +103,7 @@ public final class MenuSamples {
         link("magic",33,"stove");link("farm",29,"fishing");link("bosses",26,"step_grove_boss");
         link("helpers",19,"minions");link("helpers",21,"stations");link("helpers",23,"stations");
         link("helpers",25,"pack");link("helpers",31,"step_trade");
-        link("farm",19,"crops");link("farm",21,"food");link("farm",23,"replant");link("farm",25,"step_pig");
+        link("farm",19,"crops");link("farm",21,"food");link("farm",23,"replant");link("farm",25,"ranch");
         link("industry",19,"line");link("industry",21,"industrial_recipes");link("industry",23,"gear");link("industry",25,"stations");
         run("industrial_recipes","industry",21);link("industrial_recipes",19,"recipe_hammer");
         link("industrial_recipes",20,"recipe_assembler");link("industrial_recipes",21,"recipe_lamp");link("industrial_recipes",31,"products");
@@ -207,6 +207,7 @@ public final class MenuSamples {
         var stall=b.getRelative(0,0,2);assertFalse(place(friend,stall,Material.BARREL,make("stall")).isCancelled());
         inv(stall).setItem(0,produce("honey",5));look(stall,"market");
         run("stations","stations");link("stations",50,"line");
+        season();
         for(var entry:screens.entrySet()){
             var page=entry.getValue();
             for(var cell:page.slots.entrySet())if(cell.getValue().action&&cell.getValue().model.equals("menu_home"))link(entry.getKey(),cell.getKey(),"home");
@@ -221,5 +222,77 @@ public final class MenuSamples {
         var sample=new MenuSamples();sample.walk();
         String file=System.getProperty("tinyworkshop.preview");
         if(file!=null)Files.writeString(Path.of(file),new com.google.gson.Gson().toJson(sample.screens));
+    }
+    private void season(){
+        String lane=guide.paths.route(who);if(!lane.isEmpty())guide.paths.select(who,lane);
+        run("journey","journey");
+        link("tasks",10,"journey");link("ready_tasks",10,"journey");
+        link("tasks",12,"guild");link("ready_tasks",12,"guild");
+        int n=19;
+        for(var id:List.of("home","craft","ready","hunt","tower")){
+            run("chapter_"+id,"journey",n);link("journey",n++,"chapter_"+id);
+        }
+        link("journey",31,"tower");link("journey",33,"guild");
+        link("chapter_home",19,"step_helper");link("chapter_home",20,"step_cross");link("chapter_home",24,"step_fishing");
+        link("chapter_craft",19,"step_forge");link("chapter_craft",20,"step_tool");
+        link("chapter_ready",19,"step_depot_delivery");link("chapter_ready",20,"step_linked_batch");
+        link("chapter_ready",21,"step_ready");link("chapter_ready",27,"depot");
+        link("chapter_hunt",19,"bosses");link("chapter_tower",19,"tower");
+        run("chapter_magic","journey",20,25);link("chapter_craft",25,"chapter_magic");
+        link("chapter_magic",25,"chapter_craft");link("chapter_magic",19,"sigil");link("chapter_magic",20,"step_wear");
+        run("chapter_stove","journey",21);link("chapter_ready",25,"chapter_stove");
+        link("chapter_stove",25,"chapter_ready");link("chapter_stove",19,"step_depot_delivery");
+        link("chapter_stove",20,"step_stove");link("chapter_stove",21,"step_ready");link("chapter_stove",27,"depot");
+        guide.paths.select(who,"magic");
+        run("wild_two","wild",29);link("wild",29,"wild_two");link("wild_two",29,"wild");
+        link("wild",33,"armory");link("wild_two",33,"armory");
+        run("ranch","ranch");link("ranch",31,"step_pig");run("solar","solar");link("machine",31,"solar");
+        link("industry",33,"solar");link("solar",22,"recipe_hammer");link("solar",24,"recipe_assembler");link("solar",40,"line");
+        link("fire",31,"ward");link("adventure",29,"tower");link("adventure",33,"armory");link("farm",33,"armory");
+        run("armory","armory");run("tower","tower");run("tower_plan","tower",23);
+        link("tower",23,"tower_plan");link("tower",25,"journey");link("tower_plan",43,"tower");
+        for(var gear:ExpeditionGear.values()){
+            var id="blueprint_"+gear.code();int slot=19+gear.ordinal();
+            run(id,"armory",slot);link("armory",slot,id);
+            link(id,20,switch(gear){case REAPER->"replant";case HUNTER->"wild";case HEART->"tower";});
+        }
+        run("guild","market");run("exchange","market",20);run("skills","market",22);
+        run("project","market",4);link("guild",4,"project");link("guild",20,"exchange");link("guild",22,"skills");
+        link("guild",24,"orders");link("guild",31,"tower");link("orders",33,"guild");
+        for(int i=0;i<8;i++){
+            int slot=10+i%4*2+i/4*9;
+            String id="redeem_"+i;run(id,"market",20,slot);link("exchange",slot,id);
+        }
+        for(int i=0;i<4;i++){
+            int slot=19+i;String id="deliver_"+i;run(id,"market",4,slot);link("project",slot,id);
+        }
+        var cow=world.spawn(who.getLocation(),org.bukkit.entity.Cow.class);cow.setAdult();
+        cow.getPersistentDataContainer().set(TRAIT,PersistentDataType.STRING,"奶香、随铃");
+        who.getInventory().setItemInMainHand(GuidePlugin.compass());
+        server.getPluginManager().callEvent(new PlayerInteractEntityEvent(who,cow,EquipmentSlot.HAND));
+        record("cow");cow.remove();link("cow",24,"ranch");
+        var b=world.getBlockAt(4200,75,1688);b.getChunk().load();
+        who.teleport(b.getLocation().clone().add(1,0,0));world.setDifficulty(Difficulty.NORMAL);
+        b.setType(Material.BELL,false);b.getRelative(0,-1,0).setType(Material.COPPER_BLOCK,false);
+        look(b,"tower_missing");link("tower_missing",29,"tower_plan");link("tower_missing",31,"journey");
+        for(var side:BlockPositions.HORIZONTAL){
+            b.getRelative(side,2).setType(Material.LANTERN,false);
+            b.getRelative(side,2).getRelative(0,-1,0).setType(Material.STONE_BRICKS,false);
+            b.getRelative(side,6).getRelative(0,-1,0).setType(Material.STONE,false);
+        }
+        for(String id:List.of("harvest","forge","tool","depot_delivery","ready","linked_batch","pumpkin","forge_boss"))
+            w.achieve(who,id);
+        run("journey_ready","journey");run("claim_tower","journey",22);link("journey_ready",22,"claim_tower");
+        look(b,"tower_ready");link("tower_ready",29,"tower_plan");link("tower_ready",31,"journey_ready");
+        click(who,20);record("tower_lobby");link("tower_ready",20,"tower_lobby");
+        click(who,24);
+        for(String id:List.of("tower","tide_boss","grove_boss","hunter","replant"))w.achieve(who,id);
+        run("tower_won","tower");link("tower_won",23,"tower_plan");link("tower_won",25,"journey_ready");
+        look(b,"tower_hard");link("tower_hard",29,"tower_plan");link("tower_hard",31,"journey_ready");
+        click(who,24);record("tower_heroic");link("tower_hard",24,"tower_heroic");click(who,24);
+        for(var gear:ExpeditionGear.values()){
+            who.getInventory().setItemInOffHand(ItemStack.of(gear.icon));run("fit_"+gear.code(),"armory",19+gear.ordinal());
+        }
+        who.getInventory().setItemInOffHand(null);
     }
 }

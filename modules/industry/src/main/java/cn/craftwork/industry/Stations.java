@@ -35,7 +35,7 @@ final class Stations implements Listener {
     static final class Node {
         String token,kind,product,position;
         UUID owner;
-        int level=1,charge=0,limit=0;
+        int level=1,charge=0,limit=0,solar=0;
         String supply="";
         boolean paused,stove;
         int reserve,cursor;
@@ -390,7 +390,7 @@ final class Stations implements Listener {
             }else{
                 icon=a.kind.equals("hammer")?Material.ANVIL:Material.PISTON;
                 state=b==null?"区块未加载 · 暂停":find(b)!=a?"找不到对应工位":machines.status(a,b,plugin.cfg);
-                hint=a.kind.equals("hammer")?"剩余蒸汽 "+a.charge+" 次":a.limit>0?(a.plan==Assembly.LAMP?"常备 "+a.limit+" 盏":a.plan.label()+" · 上限 "+a.limit):"正在装配 · "+a.plan.label();
+                hint=a.kind.equals("hammer")?"蒸汽 "+a.charge+" · 电量 "+a.solar+"/"+Solar.CAP:a.limit>0?(a.plan==Assembly.LAMP?"常备 "+a.limit+" 盏":a.plan.label()+" · 上限 "+a.limit):"正在装配 · "+a.plan.label();
             }
             rows.add(new WorkshopView.Entry(icon,a.title(),location,state,hint));
         }
@@ -424,6 +424,12 @@ final class Stations implements Listener {
         boolean run=clock%plugin.cfg.cycle()==0;
         if(!run&&clock%5!=1)return;
         if(run&&plugin.on("supply"))depots.pulse();
+        if(run&&plugin.on("industry")){
+            for(var a:where.values())if(a.kind.equals("hammer")&&a.solar<Solar.CAP){
+                var b=a.block();
+                if(b!=null&&plugin.cfg.in(b.getWorld())&&find(b)==a)Solar.collect(this,a,b);
+            }
+        }
         for(var a:List.copyOf(where.values())){
             if(a.kind.equals("stall")||a.kind.equals("depot")||(!helper(a.kind)&&!run))continue;
             Block b=a.block();

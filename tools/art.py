@@ -25,7 +25,7 @@ extra=[]
 for key,screen in pages.items():
     if key.startswith('make_helper_'):
         extra.append((key.removeprefix('make_'),screen['heading'],'BARREL'))
-assert len(extra)==46
+assert len(extra)==58
 for item in extra:add(*item,'items','2')
 items.extend(extra)
 add('seed_wheat','改良小麦种子','WHEAT_SEEDS','seeds')
@@ -69,6 +69,14 @@ for key,cells in sorted(seen.items()):
     icons=' / '.join(sorted({c['icon'] for c in cells}))
     if key in dynamic:icons='随内容变化'
     add(key,title,icons,'ui','1' if key.startswith(('menu_lane_', 'menu_recipe_')) or key in ('menu_next','menu_home','menu_orders','menu_starter','menu_stations','menu_awards') else '3','面板')
+for item in ('wheat','torch','bread','cooked_cod','coal','copper_ingot','iron_ingot','stick','arrow','feather','leather','bone'):
+    fallback['menu_project_'+item]=('每周共建材料',item.upper())
+for count in range(1,5):
+    fallback['menu_deliver_'+str(count)]=('交付 '+str(count)+' 批','WHEAT')
+fallback.update({
+    'menu_tower_live':('守塔中','BELL'),'menu_tower_join':('加入守塔','CAMPFIRE'),
+    'menu_upgrade_iron_ingot':('替代改装','IRON_INGOT'),'menu_preview_heart':('守心胸甲预览','IRON_CHESTPLATE'),
+    'menu_preview_reaper':('垄作锄预览','IRON_HOE'),'menu_preview_hunter':('巡猎弓预览','BOW')})
 for key,(title,icon) in fallback.items():
     if key not in rows:add(key,title,icon,'ui','3','条件面板')
 assert len({it["model"] for it in rows.values()})==len(rows)

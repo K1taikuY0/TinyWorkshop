@@ -230,4 +230,46 @@ public final class FarmCases {
         assertTrue(hook.getPersistentDataContainer().has(Angling.ROD));
     }
 
+    public static void harvestPerk(){
+        var who=server.addPlayer("Gardener");who.setGameMode(GameMode.SURVIVAL);who.getInventory().clear();
+        var crop=Breeding.Crop.parse("honey");
+        var data=who.getPersistentDataContainer();
+        data.set(key("active_skill"),PersistentDataType.STRING,"harvest");
+        assertFalse(Guild.Skill.HARVEST.active(w,who));data.set(key("skill_harvest"),PersistentDataType.BYTE,(byte)1);
+        for(int i=1;i<=11;i++)assertEquals(i%5==0?2:1,farm.farm.rewards(who,crop).getFirst().getAmount());
+    }
+    public static void ranch(){
+        var who=server.addPlayer("AnimalKeeper");who.setGameMode(GameMode.SURVIVAL);
+        var pos=new Location(world,3080,71,1028);pos.getChunk().load();who.teleport(pos);var bag=who.getInventory();
+        for(var kind:Ranch.Stock.values()){
+            var species=switch(kind){case DAIRY->Cow.class;case WOOL->Sheep.class;case HEN->Chicken.class;};
+            var mother=world.spawn(pos,species);var father=world.spawn(pos,species);var child=world.spawn(pos,species);
+            mother.getPersistentDataContainer().set(TRAIT,PersistentDataType.STRING,"随铃");
+            father.getPersistentDataContainer().set(TRAIT,PersistentDataType.STRING,kind.trait);
+            server.getPluginManager().callEvent(new EntityBreedEvent(child,mother,father,who,ItemStack.of(kind.food),0));
+            assertEquals(kind.trait+"、随铃",Ranch.talent(child,kind));
+            if(child instanceof Sheep sheep)sheep.setColor(DyeColor.BLUE);
+            bag.clear();bag.addItem(ItemStack.of(kind.food,4),ItemStack.of(Material.BUCKET));
+            child.setBaby();assertFalse(farm.ranch.care(who,child,kind,1000));child.setAdult();
+            assertTrue(farm.ranch.care(who,child,kind,1000));
+            assertFalse(farm.ranch.care(who,child,kind,600999));assertEquals(3,Backpack.vanilla(kind.food,1).have(who));
+            if(kind==Ranch.Stock.WOOL)assertEquals(2,Backpack.vanilla(Material.BLUE_WOOL,1).have(who));
+            if(kind==Ranch.Stock.DAIRY)assertTrue(bag.contains(Material.MILK_BUCKET));
+            if(kind==Ranch.Stock.HEN)assertTrue(bag.contains(Material.EGG));
+            who.teleport(pos.clone().add(7,0,0));assertFalse(farm.ranch.care(who,child,kind,700000));who.teleport(pos);
+            mother.remove();father.remove();child.remove();
+        }
+        assertTrue(w.done(who,"care"));
+    }
+    public static void reaper(){
+        var center=world.getBlockAt(3336,71,1208);center.getChunk().load();
+        for(int x=-2;x<=2;x++)for(int z=-2;z<=2;z++){
+            var b=center.getRelative(x,0,z);b.setType(Material.WHEAT,false);grow(b);
+        }
+        assertEquals(8,Reaper.square(center,Material.WHEAT).size());
+        Farm.set(center.getRelative(1,0,0),new Breeding.Crop("glow",""));
+        Farm.reset(center.getRelative(0,0,-1));
+        var other=center.getRelative(-1,0,0);other.setType(Material.CARROTS,false);grow(other);
+        assertEquals(5,Reaper.square(center,Material.WHEAT).size());
+    }
 }

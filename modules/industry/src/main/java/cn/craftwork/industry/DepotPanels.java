@@ -62,9 +62,11 @@ final class DepotPanels {
         panel.show(p,"补给柜",buttons);
     }
     private void options(List<Panel.Button> buttons){
+        boolean expanded=Guild.Skill.SUPPLY.active(core,p);
+        int targetFood=Supplies.target(Supplies.FOOD,expanded);
         int food=Supplies.FOOD_TYPES.stream().mapToInt(m->Backpack.vanilla(m,1).have(p)).sum();
-        buttons.add(button(4,Material.BREAD,"rations_now","随身食物 "+food+" / "+Supplies.FOOD,null,
-            "点出行方案，取足物资和 "+Supplies.FOOD+" 份食物。","只补差额，放不下就留在柜里。"));
+        buttons.add(button(4,Material.BREAD,"rations_now","随身食物 "+food+" / "+targetFood,null,
+            "点出行方案，取足物资和 "+targetFood+" 份食物。","只补差额，放不下就留在柜里。"));
         int i=0;
         var inventory=((Barrel)b.getState()).getInventory();
         for(var kit:Supplies.Kit.values()){
@@ -72,12 +74,13 @@ final class DepotPanels {
             int held=new Backpack.Cost(sample::isSimilar,1).have(p);
             int available=Arrays.stream(inventory.getStorageContents()).filter(x->x!=null&&x.isSimilar(sample))
                 .mapToInt(org.bukkit.inventory.ItemStack::getAmount).sum();
-            String title=kit.label+" "+kit.supply.label()+" "+held+"/"+kit.target;
+            int target=Supplies.target(kit.target,expanded);
+            String title=kit.label+" "+kit.supply.label()+" "+held+"/"+target;
             buttons.add(button(11+2*i++,kit.supply.icon,"kit_"+kit.supply.key(),title,action(false,()->{
-                var result=Stash.refill(((Barrel)b.getState()).getInventory(),p.getInventory(),kit);
+                var result=Stash.refill(((Barrel)b.getState()).getInventory(),p.getInventory(),kit,Guild.Skill.SUPPLY.active(core,p));
                 msg(p,result.summary(kit));
                 if(result.total()>0)core.achieve(p,"ready");
-            }),"柜内 "+available+" 份 · 随身 "+held+" 份","› 取到 "+kit.target+" 份，另补普通熟食和面包"));
+            }),"柜内 "+available+" 份 · 随身 "+held+" 份","› 取到 "+target+" 份，另补普通熟食和面包"));
         }
         buttons.add(button(23,Material.CHEST,"tidy","存入同类材料",
             action(false,()->{

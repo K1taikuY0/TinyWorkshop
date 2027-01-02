@@ -9,5 +9,6 @@ public interface Panel {
     record Button(int slot,Material icon,String model,String title,List<String> notes,Runnable click) {
         public Button { notes=List.copyOf(notes); }
     }
+    default void dismiss(Player player){}
     void show(Player player,String title,List<Button> buttons);
 }

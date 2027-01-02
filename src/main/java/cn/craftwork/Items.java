@@ -49,6 +49,10 @@ public final class Items {
             case "BONE_BLOCK"->"骨块";case "SLIME_BLOCK"->"黏液块";case "HONEYCOMB_BLOCK"->"蜜脾块";
             case "FLINT"->"燧石";case "PAPER"->"纸";case "FIREWORK_ROCKET"->"烟花火箭";case "CHEST"->"箱子";case "GLASS_BOTTLE"->"玻璃瓶";
             case "LANTERN"->"灯笼";case "CAMPFIRE"->"营火";case "BELL"->"钟";case "PRISMARINE"->"海晶石";
+            case "AMETHYST_SHARD"->"紫水晶碎片";case "STONE_BRICKS"->"石砖";case "CARVED_PUMPKIN"->"雕刻南瓜";
+            case "BLAST_FURNACE"->"高炉";case "GOLDEN_APPLE"->"金苹果";case "NAME_TAG"->"命名牌";
+            case "EXPERIENCE_BOTTLE"->"附魔之瓶";case "ENDER_PEARL"->"末影珍珠";case "LEAD"->"拴绳";
+            case "MOSS_BLOCK"->"苔藓块";case "FLOWERING_AZALEA"->"盛开的杜鹃花丛";case "SPYGLASS"->"望远镜";
             case "AMETHYST_BLOCK"->"紫水晶块";
             case "farmer"->"小麦小人"; case "miner"->"铁矿小人";case "hammer"->"蒸汽锤";
             case "assembler"->"装配机";case "shaft"->"机械主轴";case "lamp"->"铜矿灯";

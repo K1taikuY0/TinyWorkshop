@@ -26,6 +26,11 @@ final class HelperDesk {
                 ()->family(p,f),ready>0?"✓ 可制作 "+ready+" 种":"先取得对应原料","› "+list.getFirst().label()+"、"+list.get(1).label()+"等");
             i++;
         }
+        var hand=p.getInventory().getItemInOffHand();
+        var sample=Helpers.byMaterial(hand.getType());
+        if(sample!=null&&plain(hand,hand.getType()))s.nav(33,sample.output(),"sample","副手 · "+sample.label(),()->detail(p,sample),
+            "副手只用于查找，不会被消耗");
+        else s.nav(33,Material.SPYGLASS,"sample","副手放原料可直达",null,"重新打开小人制作页，副手样品不消耗");
         s.nav(31,Material.BARREL,"stations","查看我的工位",()->menus.stations(p,0));
         s.open(p);
     }

@@ -6,6 +6,8 @@ enabled:
   industry: true
   magic: true
   boss: true
+  tower: true
+  market: true
   wild: true
   animals: true
   trade: true
@@ -45,7 +47,7 @@ magic:
   light-seconds: 30
   cooldown-seconds: 3
 
-# 仅自然生成的僵尸、蜘蛛、溺尸。0 关闭变体，不增加刷怪数。
+# 仅自然生成的僵尸、蜘蛛、溺尸、骷髅、尸壳、苦力怕、流浪者、末影人。0 关闭变体，不增加刷怪数。
 wild:
   chance-percent: 8
 
@@ -54,6 +56,18 @@ boss:
   damage: 4
   cooldown-seconds: 90
   timeout-seconds: 150
+
+# 灯塔活动不生成地图。新版本参数可以省略。灯塔需要首领玩法和指南。
+tower:
+  seconds: 300
+  cooldown: 90
+  max-team: 4
+  simultaneous: 3
+  normal-seals: 2
+
+# 每周一零时更新，按北京时间。个人交付也能独立完成。
+market:
+  weekly-goal: 12
 
 # 农田亲本 + 手中材料。手中可以用原版材料名或本插件的收获物。
 # 固定成品及其效果由程序定义，材料、路线、工作台配方都能换。

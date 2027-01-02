@@ -67,6 +67,8 @@ public final class Paths {
             "用指南针打开接好动力的装配机","选择纸张并放入 3 根甘蔗，或选其他物资","装配任意一批日常物资就完成"),
           new Step("linked_batch","industry","industry",Material.CHEST,"接入补给柜","assembler",
             "放好生产线，把补给柜放在装配机八格内","指南针点装配机接入柜子，柜里放原料","自动完成一批，成品回到柜中"),
+          new Step("solar","industry","industry",Material.DAYLIGHT_DETECTOR,"用日光发电","hammer",
+            "锤侧放铜块，铜块上装阳光探测器","正向信号达 8，每轮每面充 1 点，最多两面","锻造或装配消耗两点电后完成"),
           new Step("glow","magic","magic",Material.BLAZE_ROD,"点亮矿洞","wand",
             "主手拿微光杖","对着空气右键","获得 "+c.light()+" 秒夜视"),
           new Step("mark","magic","magic",Material.SOUL_LANTERN,"标记一盏路灯","wand",
@@ -81,6 +83,8 @@ public final class Paths {
             "营火东南西北各隔一格放灯笼","逐盏用杖标记，再拿杖右键营火","范围夜视和恢复，并解锁随身工作台"),
           new Step("stove","magic","magic",Material.CAMPFIRE,"点起萤火灶","wand",
             "柜顶灯笼用杖标记，柜旁点燃营火","放入生鳕鱼，指南针点柜子开启萤火灶","烤出第一份食物，自动补到每种 16 份"),
+          new Step("bloom","magic","magic",Material.AMETHYST_BLOCK,"让灯阵催生作物","wand",
+            "在守夜灯阵的营火下放一块紫水晶块","九格见方内种好未成熟作物，拿杖点营火","最多十二株生长，半分钟后可再施放"),
           new Step("prospect","adventure","mining",Material.IRON_PICKAXE,"改装寻脉镐","",
             "Y="+c.minY()+" 至 "+c.maxY()+" 挖铁找磁铁矿","主手拿镐，副手放矿，潜行点工作台","再潜行右键石头探矿"),
           new Step("pumpkin","adventure","boss",Material.CARVED_PUMPKIN,"南瓜大王","",
@@ -134,8 +138,25 @@ public final class Paths {
         for(var step:list)if(step.id.equals(focus))return step;
         String route=route(p);
         if(!route.isEmpty()){
-            for(var step:list)if(step.lane.equals(route))return step;
+            var chapter=cn.craftwork.Journey.current(core,p);
+            if(chapter!=null&&chapter.id().equals("ready")){
+                String target=chapter.next().target();
+                for(var step:list)if(step.id.equals(target))return step;
+            }
+            if(chapter==null||!chapter.id().equals("hunt"))
+                for(var step:list)if(step.lane.equals(route))return step;
             list=list.stream().filter(s->!s.lane.equals("magic")&&!s.lane.equals("industry")).toList();
+        }
+        {
+            var ch=cn.craftwork.Journey.current(core,p);
+            if(ch!=null){
+                String target=ch.next().target();
+                if(target.equals("harvest")&&!core.done(p,"cross"))target="cross";
+                if(target.equals("inscribe")&&!core.done(p,"mark"))target="mark";
+                if(target.equals("bosses"))for(String boss:cn.craftwork.Journey.BOSSES)
+                    if(!cn.craftwork.Journey.won(core,p,boss)){target=boss;break;}
+                for(var step:list)if(step.id.equals(target))return step;
+            }
         }
         // Open parallel tracks before asking someone to wait for a helper or find another player.
         for(var id:List.of("helper","cross","harvest","cook","collect","glow","lamp","forge","assemble","mark","pumpkin"))

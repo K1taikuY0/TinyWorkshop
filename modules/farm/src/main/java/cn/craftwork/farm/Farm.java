@@ -74,12 +74,18 @@ final class Farm implements Listener {
         plugin.achieve(p,"harvest");
         if(crop.kind().equals("firefly")||crop.kind().equals("buoy"))plugin.achieve(p,"rare");
     }
-    static List<ItemStack> rewards(Player p,Breeding.Crop crop) {
+    List<ItemStack> rewards(Player p,Breeding.Crop crop) {
         List<ItemStack> result=new ArrayList<>();
         int count=crop.has("丰产")?2:1;
         if(crop.has("巨大")&&ThreadLocalRandom.current().nextInt(4)==0)count+=2;
-        result.add(produce(crop.kind(),count));
         var data=p.getPersistentDataContainer();
+        if(p.getGameMode()==GameMode.SURVIVAL&&Guild.Skill.HARVEST.active(plugin,p)&&plugin.cfg.in(p.getWorld())){
+            var meter=key("harvest_meter");
+            int next=(data.getOrDefault(meter,PersistentDataType.INTEGER,0)+1)%5;
+            data.set(meter,PersistentDataType.INTEGER,next);
+            if(next==0){count++;Workshop.sparkle(p);}
+        }
+        result.add(produce(crop.kind(),count));
         var key=key("grown_"+crop.kind());
         if(!data.has(key)){
             data.set(key,PersistentDataType.BYTE,(byte)1);

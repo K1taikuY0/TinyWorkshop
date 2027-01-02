@@ -43,9 +43,10 @@ final class StationStore {
                 node.cursor = data.getInt(prefix+"cursor",0);
                 if(!node.supply.isEmpty())UUID.fromString(node.supply);
                 node.limit = data.getInt(prefix+"limit", 0);
+                if(data.contains(prefix+"solar"))node.solar=Settings.n(data,prefix+"solar",0,Solar.CAP);
                 node.charge = data.getInt(prefix+"charge", 0);
                 node.store = new Production.Stock(data.getInt(prefix+"stock", 0), data.getLong(prefix+"tick", now));
-                if (node.level < 1 || node.limit < 0 || node.charge < 0 || node.store.count() > 1024 ||
+                if (node.solar!=0&&!kind.equals("hammer") || node.level < 1 || node.limit < 0 || node.charge < 0 || node.store.count() > 1024 ||
                         node.plan!=Assembly.LAMP&&(!kind.equals("assembler")||!Assembly.LIMITS.contains(node.limit)) ||
                         node.style!=Helpers.Style.BASIC&&!Helpers.helper(kind) ||
                         !node.supply.isEmpty()&&!kind.equals("assembler") ||
@@ -81,6 +82,7 @@ final class StationStore {
             data.set(prefix+"stock", node.store.count());
             data.set(prefix+"tick", node.store.tick());
             data.set(prefix+"charge", node.charge);
+            if(node.solar>0)data.set(prefix+"solar",node.solar);
             data.set(prefix+"limit", node.limit);
             if(!node.supply.isEmpty())data.set(prefix+"supply",node.supply);
             if(node.paused)data.set(prefix+"paused",true);

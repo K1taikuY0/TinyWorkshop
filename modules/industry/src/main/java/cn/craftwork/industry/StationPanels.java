@@ -136,6 +136,12 @@ final class StationPanels {
                 status,stall?"留出空格收款":a.kind.equals("hammer")?"蒸汽余量 "+a.charge+" 次":a.plan.detail(core.cfg)+(a.limit==0?" · 连续生产":a.plan==Assembly.LAMP?" · 常备 "+a.limit+" 盏":" · 上限 "+a.limit)));
             buttons.add(button(22,Material.BARREL,"storage","打开木桶",checked(a,p,b,
                 ()->p.openInventory(((Barrel)b.getState()).getInventory())),"› 装入材料或取出成品"));
+            if(a.kind.equals("hammer")&&core.on("industry")){
+                var solar=Solar.inspect(b);
+                buttons.add(button(24,Material.DAYLIGHT_DETECTOR,"electric","电量 "+a.solar+"/"+Solar.CAP,null,
+                    solar.status(),"先用 2 点电，不足时自动用蒸汽"));
+                buttons.add(button(31,Material.COPPER_BLOCK,"solar","日光发电搭法",checked(a,p,b,()->core.dispatch(p,"solar"))));
+            }
             if(a.kind.equals("assembler")&&core.on("industry")){
                 buttons.add(button(31,a.plan.icon,"select_plan","更换产品 · "+a.plan.label(),
                     checked(a,p,b,()->plans(a,p,b)),a.plan.detail(core.cfg),"› 选择铜矿灯、纸、火箭、箭、火把、木棍或面包"));
@@ -183,7 +189,7 @@ final class StationPanels {
                         msg(p,"装配机已切换 · "+plan.detail(core.cfg));
                     }
                     show(p,b);
-                }),"每轮消耗一次蒸汽"));
+                }),"每轮消耗两点电或一次蒸汽"));
         }
         buttons.add(button(31,Material.ARROW,"cancel","返回装配机",checked(a,p,b,()->show(p,b))));
         panel.show(p,"选择装配产品",buttons);

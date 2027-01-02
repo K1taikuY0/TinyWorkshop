@@ -13,7 +13,12 @@ public record Settings(Set<String> enabled,Set<String> worlds,boolean join,
     int limit,int campBonus,int wheatSeconds,int ironSeconds,int capacity,int upgrade,int maxLevel,
     int cycle,int stock,int coal,int light,int cooldown,
     double health,double damage,int rest,int timeout,int minY,int maxY,int mineralChance,int wildPercent,
-    Breeding breeding,Processing processing,Map<String,Crafting.Shape> recipes) {
+    Breeding breeding,Processing processing,Map<String,Crafting.Shape> recipes,Tower tower,int weeklyGoal) {
+
+    public record Tower(int seconds,int cooldown,int team,int simultaneous,int seals){}
+    private static int opt(YamlConfiguration y,String path,int low,int high,int fallback){
+        return y.contains(path)?n(y,path,low,high):fallback;
+    }
 
     public boolean recipeEnabled(String id) {
         if(id.equals("depot"))return on("supply");
@@ -33,6 +38,13 @@ public record Settings(Set<String> enabled,Set<String> worlds,boolean join,
         }
         if(y.contains("enabled.supply")&&!y.isBoolean("enabled.supply"))throw new IllegalArgumentException("检查 enabled.supply");
         if(y.getBoolean("enabled.supply",enabled.contains("helpers")))enabled.add("supply");
+        for(String key:List.of("tower","market")){
+            if(y.contains(key)&&!y.isConfigurationSection(key))throw new IllegalArgumentException("检查 "+key);
+            if(y.contains("enabled."+key)&&!y.isBoolean("enabled."+key))throw new IllegalArgumentException("检查 enabled."+key);
+            if(y.getBoolean("enabled."+key,true)&&(key.equals("market")||enabled.contains("boss")))enabled.add(key);
+        }
+        var tower=new Tower(opt(y,"tower.seconds",60,1200,300),opt(y,"tower.cooldown",0,3600,90),
+            opt(y,"tower.max-team",1,4,4),opt(y,"tower.simultaneous",1,10,3),opt(y,"tower.normal-seals",1,4,2));
         int limit=n(y,"helpers.limit",1,100);
         int bonus=y.contains("helpers.camp-bonus")?n(y,"helpers.camp-bonus",0,2):limit==3?2:0;
         int wild=y.contains("wild.chance-percent")?n(y,"wild.chance-percent",0,100):8;
@@ -67,7 +79,7 @@ public record Settings(Set<String> enabled,Set<String> worlds,boolean join,
           n(y,"industry.coal-uses",1,256),n(y,"magic.light-seconds",1,180),
           n(y,"magic.cooldown-seconds",1,60),n(y,"boss.health",5,500),
           n(y,"boss.damage",1,18),n(y,"boss.cooldown-seconds",1,3600),
-          n(y,"boss.timeout-seconds",30,600),minY,maxY,n(y,"mining.chance-percent",0,100),wild,breeding,processing,recipes.build());
+          n(y,"boss.timeout-seconds",30,600),minY,maxY,n(y,"mining.chance-percent",0,100),wild,breeding,processing,recipes.build(),tower,opt(y,"market.weekly-goal",1,10000,12));
     }
     private static List<String> inputsFor(YamlConfiguration y,String id,List<String> fallback) {
         String key="industry.inputs."+id;

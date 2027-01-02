@@ -58,12 +58,15 @@ final class Stash {
         }
     }
     static Refill refill(Inventory depot,PlayerInventory player,Supplies.Kit kit){
+        return refill(depot,player,kit,false);
+    }
+    static Refill refill(Inventory depot,PlayerInventory player,Supplies.Kit kit,boolean expanded){
         var from=new Stash(depot);var bag=new Stash(player);
         var item=kit.sample();
-        int shortfall=Math.max(0,kit.target-bag.count(item));
+        int shortfall=Math.max(0,Supplies.target(kit.target,expanded)-bag.count(item));
         int moved=from.move(item,shortfall,bag);
         int owned=Supplies.FOOD_TYPES.stream().mapToInt(m->bag.count(ItemStack.of(m))).sum();
-        int need=Math.max(0,Supplies.FOOD-owned),food=0;
+        int need=Math.max(0,Supplies.target(Supplies.FOOD,expanded)-owned),food=0;
         for(var m:Supplies.FOOD_TYPES){
             if(food>=need)break;
             food+=from.move(ItemStack.of(m),need-food,bag);

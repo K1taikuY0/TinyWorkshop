@@ -9,10 +9,12 @@ import org.bukkit.inventory.ItemStack;
 public class FarmPlugin extends WorkshopModule {
     public Farm farm;
     public Cooking cooking;
+    Ranch ranch;
     public Set<String> features(){return Set.of("farm","animals");}
     protected void start(){
         farm=new Farm(core);cooking=new Cooking(core);
-        listen(farm);listen(new Fishing(core));listen(cooking);listen(new Replant(this,core));
+        ranch=new Ranch(core);listen(ranch);
+        listen(farm);listen(new Reaper(core,this));listen(new Fishing(core));listen(cooking);listen(new Replant(this,core));
     }
     protected void pulse(long tick){cooking.tick();}
     protected boolean inspect(Player p,Block b){return new FieldPanels(core).open(p,b);}

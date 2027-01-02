@@ -19,19 +19,26 @@ public class AdventurePlugin extends WorkshopModule implements Listener {
     public HarvestBoss boss;
     public Exploration explore;
     private WildEncounters wild;
-    public Set<String> features(){return Set.of("boss","mining","gates","wild");}
+    TowerService towers;
+    public Set<String> features(){return Set.of("boss","mining","gates","wild","tower");}
     protected void start() throws Exception {
         boss=new HarvestBoss(core);explore=new Exploration(core);
+        towers=new TowerService(core,boss);boss.towers=towers;
+        listen(towers);listen(new TowerGuards(towers));listen(new RelicGear(core));
         wild=new WildEncounters(core);listen(wild);
         listen(boss);listen(explore);listen(this);
     }
-    protected void stop(){if(boss!=null)boss.close();}
-    protected void pulse(long tick){if(tick%2==0)boss.tick();}
-    protected void settingsChanged(Settings old){if(!core.cfg.on("boss"))boss.close();}
+    protected void stop(){if(towers!=null)towers.close();if(boss!=null)boss.close();}
+    protected void pulse(long tick){if(tick%2==0)boss.tick();towers.pulse(System.currentTimeMillis());}
+    protected void settingsChanged(Settings old){if(!core.cfg.on("boss"))boss.close();
+        if(!core.on("tower")||!old.tower().equals(core.cfg.tower())||!old.worlds().equals(core.cfg.worlds()))towers.close();}
     @EventHandler public void quit(PlayerQuitEvent e){explore.cooldown.remove(e.getPlayer().getUniqueId());}
     @Override protected boolean inspect(Player p,Block b){
         if(core.on("gates")&&b.getType()==org.bukkit.Material.LODESTONE)return core.dispatch(p,"gates");
         var k=core.on("boss")?HarvestBoss.Kind.at(b):null;
+        if(k==null&&core.on("tower")&&b.getType()==org.bukkit.Material.BELL){
+            towers.pages.inspect(p,new TowerSite(b));return true;
+        }
         if(k==null)return false;
         var panel=core.panel().orElse(null);if(panel==null)return false;
         long until=Math.max(boss.players.getOrDefault(p.getUniqueId(),0L),boss.rest.getOrDefault(BlockPositions.pos(b),0L));
@@ -47,6 +54,10 @@ public class AdventurePlugin extends WorkshopModule implements Listener {
         return true;
     }
     protected boolean use(Player p,Block b,ItemStack item){
+        if(core.on("tower")&&b!=null&&b.getType()==org.bukkit.Material.BELL&&plain(item,org.bukkit.Material.BREAD)){
+            var group=towers.parties.get(BlockPositions.pos(b));
+            if(group!=null&&group.running()&&group.contains(p)){group.battle.refuel(p);return true;}
+        }
         String relic=id(item);
         if(relic.equals("ember")||relic.equals("shell")||relic.equals("plume")){
             if(!core.on("boss")){tip(p,"首领战利品暂时停用");return true;}
@@ -84,6 +95,11 @@ public class AdventurePlugin extends WorkshopModule implements Listener {
         return b!=null&&(boss.click(p,b,item)||explore.click(p,b,item));
     }
     protected boolean command(CommandSender sender,String action,String[] args){
+        if(action.equals("tower")){
+            if(sender instanceof Player player&&towers.enabled(player))towers.pages.guide(player);
+            else msg(sender,core.on("tower")?"长明灯塔 · 指南针右键铜块上的钟，最多 "+core.cfg.tower().team()+" 人，限时 "+core.cfg.tower().seconds()+" 秒。":"这里无法开启守塔。");
+            return true;
+        }
         if(action.equals("wild")&&sender instanceof Player p){
             if(core.on("wild")&&core.cfg.in(p.getWorld()))wild.panel(p);else msg(p,"野外变体暂未开启。");
             return true;

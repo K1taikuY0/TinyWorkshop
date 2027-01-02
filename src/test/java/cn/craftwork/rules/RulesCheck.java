@@ -18,7 +18,8 @@ public final class RulesCheck {
         materials();
         recipes();
         breeding();
-        System.out.println("5 standalone rule checks passed");
+        watch();
+        System.out.println("6 standalone rule checks passed");
     }
     private static void clocks() {
         var stock = new Production.Stock(1, 0);
@@ -83,5 +84,37 @@ public final class RulesCheck {
         verify(crop.id().equals("glow:丰产,速生"), "old seed identity");
         routes.put("honey","glow+LILY");
         rejects(() -> new Breeding(routes,s->true));
+    }
+    private static void watch(){
+        rejects(()->new Watch(5,Watch.Weather.CALM,400,0,0));
+        for(var weather:Watch.Weather.values())for(int people=1;people<=4;people++){
+            for(int seed=0;seed<64;seed++){
+                var fight=new Watch(people,weather,300,seed,0);
+                int waves=0,last=-1,lit=0;
+                for(long now=0;now<300000&&fight.state()!=Watch.State.WIN;now+=500){
+                    if(fight.tick(now,0,0)){
+                        verify(!fight.passed()&&fight.count()>=2&&fight.count()<=10,"wave limits");waves++;
+                    }
+                    int side=fight.side();
+                    if(side>=0){
+                        verify(side<4&&side!=last&&!fight.catchLight(now,(side+1)%4,false),"must change lamp");
+                        verify(fight.catchLight(now,side,false)&&!fight.catchLight(now,side,true),"one catch");
+                        verify(fight.weak(now)&&!fight.weak(now+fight.armorBreak()*1000L),"weakness window");
+                        lit++;last=side;
+                    }
+                }
+                verify(waves==fight.waves()&&lit==waves&&fight.state()==Watch.State.WIN,"must catch on each wave");
+                verify(!fight.tick(400000,1,1)&&fight.state()==Watch.State.WIN,"terminal win");
+            }
+        }
+        var loss=new Watch(1,Watch.Weather.CALM,300,2,0);
+        for(long now=0;now<120000;now+=500)loss.tick(now,0,0);
+        verify(loss.state()==Watch.State.DARK&&loss.misses()==4&&!loss.recover(10),"no AFK wins");
+        var timeout=new Watch(1,Watch.Weather.GALE,60,2,0);timeout.tick(60000,0,0);
+        verify(timeout.state()==Watch.State.TIMEOUT,"strict deadline");
+        var pressure=new Watch(1,Watch.Weather.CALM,60,2,0);
+        pressure.tick(4000,0,0);pressure.tick(7000,2,20);
+        verify(pressure.light()==91&&pressure.recover(25)&&!pressure.recover(1),"capped drain and food");
+        verify(Watch.weekly(4)!=Watch.weekly(11)&&Watch.weekly(4)==Watch.weekly(25),"weekly rotation");
     }
 }

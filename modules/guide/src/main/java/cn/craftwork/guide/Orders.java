@@ -84,7 +84,7 @@ public final class Orders {
         if(order.delivered(p)){msg(p,"这份委托今天已交付。");return false;}
         if(!exchange(p,order,List.of(ItemStack.of(Material.EMERALD,order.pay))))return false;
         p.getPersistentDataContainer().set(key("order_"+order.slot),PersistentDataType.LONG,order.date);
-        msg(p,"交出 "+order.title()+"，收到绿宝石 × "+order.pay+"。");return true;
+        msg(p,"交出 "+order.title()+"，收到绿宝石 × "+order.pay+cn.craftwork.Guild.earn(core,p,order.slot+1)+"。");return true;
     }
     private boolean exchange(Player p,Order order,List<ItemStack> gifts){
         var result=Backpack.trade(p,i->order!=null&&order.accepts(i),order==null?0:order.amount,gifts);

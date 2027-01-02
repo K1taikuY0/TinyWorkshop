@@ -7,6 +7,7 @@ import org.bukkit.inventory.ItemStack;
 /** Player-facing quantities, assembly and cooking all share this definition. */
 public final class Supplies {
     public static final int RANGE=8,FOOD=8,COOK_LIMIT=16;
+    public static int target(int n,boolean expanded){return expanded?n+n/2:n;}
     public record Dish(Material raw,Material cooked){}
     public static final List<Dish> DISHES=List.of(
         new Dish(Material.COD,Material.COOKED_COD),new Dish(Material.SALMON,Material.COOKED_SALMON),

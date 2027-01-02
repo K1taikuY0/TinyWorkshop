@@ -62,6 +62,10 @@ public final class Helpers {
         add(Family.CROP,Material.MELON_SLICE,"西瓜片",75,false);
         add(Family.CROP,Material.GLOW_BERRIES,"发光浆果",150,false);
         add(Family.CROP,Material.NETHER_WART,"下界疣",220,true);
+        add(Family.CROP,Material.COCOA_BEANS,"可可豆",125,false);
+        add(Family.CROP,Material.SWEET_BERRIES,"甜浆果",100,false);
+        add(Family.CROP,Material.OAK_LOG,"橡木原木",110,false);
+        add(Family.CROP,Material.SPRUCE_LOG,"云杉原木",110,false);
         add(Family.ORE,Material.RAW_IRON,"粗铁",100,false);
         add(Family.ORE,Material.COBBLESTONE,"圆石",12,false);
         add(Family.ORE,Material.COAL,"煤炭",55,false);
@@ -72,6 +76,9 @@ public final class Helpers {
         add(Family.ORE,Material.QUARTZ,"下界石英",90,true);
         add(Family.ORE,Material.AMETHYST_SHARD,"紫水晶碎片",125,true);
         add(Family.ORE,Material.GLOWSTONE_DUST,"荧石粉",100,true);
+        add(Family.ORE,Material.SAND,"沙子",25,false);
+        add(Family.ORE,Material.FLINT,"燧石",65,false);
+        add(Family.ORE,Material.CLAY_BALL,"黏土球",35,false);
         add(Family.MONSTER,Material.ROTTEN_FLESH,"腐肉",35,false);
         add(Family.MONSTER,Material.BONE,"骨头",60,false);
         add(Family.MONSTER,Material.STRING,"线",60,false);
@@ -82,6 +89,8 @@ public final class Helpers {
         add(Family.MONSTER,Material.ENDER_PEARL,"末影珍珠",200,true);
         add(Family.MONSTER,Material.BLAZE_ROD,"烈焰棒",240,true);
         add(Family.MONSTER,Material.MAGMA_CREAM,"岩浆膏",180,true);
+        add(Family.MONSTER,Material.PHANTOM_MEMBRANE,"幻翼膜",480,true);
+        add(Family.MONSTER,Material.GHAST_TEAR,"恶魂之泪",640,true);
         add(Family.ANIMAL,Material.LEATHER,"皮革",180,false);
         add(Family.ANIMAL,Material.FEATHER,"羽毛",100,false);
         add(Family.ANIMAL,Material.EGG,"鸡蛋",90,false);
@@ -92,12 +101,15 @@ public final class Helpers {
         add(Family.ANIMAL,Material.MUTTON,"生羊肉",120,false);
         add(Family.ANIMAL,Material.INK_SAC,"墨囊",135,false);
         add(Family.ANIMAL,Material.HONEYCOMB,"蜜脾",180,true);
+        add(Family.ANIMAL,Material.RABBIT_HIDE,"兔子皮",145,false);
+        add(Family.ANIMAL,Material.RABBIT_FOOT,"兔子脚",840,true);
         add(Family.WATER,Material.COD,"生鳕鱼",100,false);
         add(Family.WATER,Material.SALMON,"生鲑鱼",120,false);
         add(Family.WATER,Material.TROPICAL_FISH,"热带鱼",180,false);
         add(Family.WATER,Material.PUFFERFISH,"河豚",220,false);
         add(Family.WATER,Material.PRISMARINE_SHARD,"海晶碎片",140,true);
         add(Family.WATER,Material.PRISMARINE_CRYSTALS,"海晶砂粒",175,true);
+        add(Family.WATER,Material.GLOW_INK_SAC,"荧光墨囊",160,true);
     }
     public static List<Job> all(){return List.copyOf(JOBS.values());}
     public static List<Job> family(Family f){return JOBS.values().stream().filter(j->j.family==f).toList();}

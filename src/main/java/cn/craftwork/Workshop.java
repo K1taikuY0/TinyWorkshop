@@ -23,7 +23,7 @@ public class Workshop extends JavaPlugin implements Listener {
     final Set<NamespacedKey> active=new LinkedHashSet<>();
     long timer;
     public boolean installed(String feature){return featureOwners.containsKey(feature);}
-    public boolean on(String feature){return installed(feature)&&(feature.equals("guide")||cfg.on(feature));}
+    public boolean on(String feature){return installed(feature)&&(feature.equals("guide")||cfg.on(feature))&&(!feature.equals("tower")||installed("guide")&&on("boss"));}
     public boolean markedLight(Block block){
         return on("magic")&&featureOwners.get("magic").markedLight(block);
     }
@@ -197,7 +197,7 @@ public class Workshop extends JavaPlugin implements Listener {
                 }
                 line(p,"耕地播种，空手右键收获并自动留种。拿收获物点空炼药锅做饭。");
                 line(p,"副手放钓竿，在农牧页改装潮声钓竿。指南针点空炼药锅，选远行料理搭配收成与熟食。");
-                line(p,"同品种种子交配可换特性。拿铃铛点猪看它会寻菌还是随铃。");
+                line(p,"同品种种子交配可换特性。指南针点猪、牛、羊、鸡查看特长。");
             }
             case "industry"->{
                 msg(p,"把蒸汽锤、机械主轴、装配机在同一高度挨着排成直线。");
@@ -205,6 +205,7 @@ public class Workshop extends JavaPlugin implements Listener {
                 line(p, "装配机放"+inputs(cfg.processing().assembler())+"，每 "+cfg.cycle()+" 秒做一盏。拿铜矿灯右键装配机，再贴上红石块，常备 "+cfg.stock()+" 盏。");
                 line(p,"指南针点装配机选纸、火箭、箭、火把、木棍、面包或铜矿灯。日用品可设库存上限。空手开桶，清空后收回。");
                 if(on("supply"))line(p,"指南针点装配机接入八格内自己的补给柜。煤仍放蒸汽锤，原料和成品走补给柜。");
+                line(p,"电气 · 锤侧铜块上放正向阳光探测器，信号至少 8，每面每轮充一点。每次先用两点电，缺电用蒸汽。");
                 line(p,"副手放镐或斧，/wf gear 消耗一根主轴即可改装，潜行连采或伐木。");
             }
             case "boss"->{
@@ -221,6 +222,7 @@ public class Workshop extends JavaPlugin implements Listener {
                 line(p,"每隔八格内标记一盏，离第一盏五格内摇铃，沿线会依次闪光。");
                 line(p,"守夜灯阵 · 营火四面同高两格处各标记一盏灯，拿杖点燃着的营火。");
                 line(p,"指南针点标记的灯笼，紫水晶碎片和发光浆果各一份制作微光印记。可改装头盔或靴子。");
+                line(p,"丰壤 · 营火下放紫水晶块，再激活灯阵，周围最多十二株作物生长。");
                 line(p,"激活守夜灯阵后，拿微光杖潜行右键空气打开随身工作台。");
             }
             case "helpers"->{
@@ -245,6 +247,8 @@ public class Workshop extends JavaPlugin implements Listener {
             default->{
                 msg(p,"/wf 打开面板　/wf compass 补领指南针　/wf recipes 工作台配方");
                 line(p,"/wf next 下一步　/wf tasks 任务　/wf stations 我的工位　/wf minions 制作小人");
+                line(p,"/wf armory 远征装备　 /wf ranch 牧场　 /wf solar 日光发电");
+                line(p,"/wf journey 主线章节　 /wf market 每周共建　 /wf tower 灯塔守卫");
                 if(on("supply"))line(p,"/wf camp 营地扩建　 /wf depot 补给柜");
                 line(p,"/wf farm 种田做饭　 /wf helpers 小人与小摊");
                 line(p,"/wf industry 机器与工具　 /wf magic 微光装备　 /wf boss 四场首领战");
@@ -322,7 +326,7 @@ public class Workshop extends JavaPlugin implements Listener {
             else msg(p,"使用 /wf kit 或 /wf kit camp。");
             return true;
         }
-        if(Set.of("go","setgate","back","crown","books","compass","start","orders","camp","depot","next","stations","collect","menu").contains(page)){
+        if(Set.of("go","setgate","back","crown","books","compass","start","orders","camp","depot","next","journey","tower","market","stations","collect","menu").contains(page)){
             msg(who,"这项功能的插件未安装，/wf status 可查看。");return true;
         }
         var group=switch(page){
@@ -338,7 +342,7 @@ public class Workshop extends JavaPlugin implements Listener {
         if(a.length==2&&(a[0].equals("go")||a[0].equals("setgate")&&s.hasPermission("tinyworkshop.manage")))
             return List.of("sea","forest","sky").stream().filter(t->t.startsWith(a[1])).toList();
         if(a.length!=1)return List.of();
-        var values=new ArrayList<>(List.of("menu","help","compass","next","start","orders","awards","camp","depot","stations","collect","status",
+        var values=new ArrayList<>(List.of("menu","help","compass","next","journey","tower","market","solar","ranch","armory","start","orders","awards","camp","depot","stations","collect","status",
             "recipes","farm","crops","helpers","minions","pack","tasks","gear","sigil","layout","industry","magic","ward","boss","wild","crown","mine","gates","go","back"));
         if(s.hasPermission("tinyworkshop.manage"))values.addAll(List.of("reload","kit","setgate"));
         return values.stream().filter(x->x.startsWith(a[0].toLowerCase(Locale.ROOT))).toList();

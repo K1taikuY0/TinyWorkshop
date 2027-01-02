@@ -1,0 +1,32 @@
+.season,.season>div,.fight-head,.watch-hud,.watch-ui{display:flex;align-items:center;gap:12px}
+.season{background:#173f38;color:#ebfff3;justify-content:space-between;border-radius:15px;margin:0 0 20px;padding:15px 22px;position:relative;overflow:hidden;isolation:isolate}
+.season:before{content:'';position:absolute;inset:0;background:linear-gradient(105deg,#155546 0%,#143f38 62%,#123731);z-index:-1}
+.season strong{font-size:19px;letter-spacing:.08em;color:#f8d786}
+.season strong:before{content:'✦';display:inline-block;margin-right:11px;font-size:19px}
+.season span{font-size:14px;color:#cee5d8}
+.season button,#swing{border-radius:9px;font-weight:650;padding:8px 16px;font-size:14px}
+#story{border:1px solid #ffffff57}
+#story:hover{background:#ffffff14}
+#training,#swing{background:#ffda84;color:#333a27}
+#training:hover,#swing:enabled:hover{background:#ffe9b8}
+#drill{border:none;border-radius:22px;color:#e0f1e0;background:#102f2a;padding:0;margin:auto;width:min(500px,95vw);max-height:97dvh;box-shadow:0 15px 90px #011c1d76;overflow:auto;scrollbar-width:thin}
+#drill::backdrop{background:#0b2525b8;backdrop-filter:blur(5px)}
+.fight-head,.watch-hud,.watch-ui{justify-content:space-between;padding:14px 24px}
+.fight-head{padding-top:19px;padding-bottom:8px}
+.fight-head p{font-size:11px;letter-spacing:.2em;color:#95cbb3}
+.fight-head h2{font-size:21px;margin:0;color:#fff3d6}
+#exit-watch{font:28px/36px system-ui;width:37px;border-radius:50%;background:#37645678}
+.watch-hud{font-size:13px;font-weight:700;color:#f8d788;padding-top:5px;font-variant-numeric:tabular-nums}
+.fuel{background:#3d6153;flex:1;height:7px;border-radius:10px;overflow:hidden}
+.fuel i{display:block;height:100%;border-radius:inherit;background:#ffc962;transition:width .3s}
+.watch-field{position:relative;isolation:isolate}
+#arena{display:block;width:100%;height:auto;image-rendering:pixelated;touch-action:manipulation}
+#lamp-buttons button{position:absolute;width:21%;height:25%;font-size:13px;color:#d4e7dd;transform:translate(-50%,-50%);font-weight:bold;text-shadow:0px 2px 3px #031e25;border-radius:12px;display:grid;place-items:end center}
+#lamp-buttons span{background:#092126bd;border-radius:7px;padding:0 10px}
+#lamp-buttons button.bright span{background:#ffdc77;color:#513118;text-shadow:none}
+.watch-ui{min-height:72px}
+#watch-call{font-size:16px}
+#swing{min-width:100px;white-space:nowrap}
+#watch-help{padding:0 24px 20px;font-size:13px;color:#aacbc0}
+@media(max-width:830px){.season{flex-wrap:wrap;padding:14px 16px}.season span{font-size:13px}.season>div{flex-wrap:wrap;gap:8px}.season button{padding:7px 11px;font-size:13px}}
+@media(max-width:440px){.season span{width:100%}.watch-ui,.watch-hud,.fight-head{padding-left:14px;padding-right:14px}#watch-call{font-size:14px}#swing{min-width:83px;font-size:13px;padding:8px}#watch-help{padding:0 14px 14px;font-size:12px}#lamp-buttons button{font-size:11px}}

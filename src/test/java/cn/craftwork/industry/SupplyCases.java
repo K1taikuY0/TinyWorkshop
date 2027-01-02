@@ -314,4 +314,77 @@ public final class SupplyCases {
         assertNotNull(sites.depots.linked(a,a.block()));assertEquals(7,sites.depots.collect(bin));
     }
 
+    public static void largeKit(){
+        var who=player("LongTrip");var bag=who.getInventory();var b=block(who,2872);
+        b.setType(Material.BARREL);var bin=inv(b);
+        bin.addItem(ItemStack.of(Material.TORCH,64),ItemStack.of(Material.BREAD,16));
+        var result=Stash.refill(bin,bag,Supplies.Kit.MINE,true);
+        assertEquals(48,result.supplies());assertEquals(12,result.food());assertEquals(16,amount(bin,Material.TORCH));
+        assertEquals(0,Stash.refill(bin,bag,Supplies.Kit.MINE,true).total());
+    }
+    /** Supply only ordinary raw materials and station items. No achievement flags are set by the fixture. */
+    public static PlayerMock playThrough(boolean tech)throws Exception{
+        int x=tech?3608:3704;String other=tech?"magic":"industry";
+        var config=w.getDataFolder().toPath().resolve("config.yml");var original=Files.readString(config);
+        try{
+            Files.writeString(config,original.replace("  "+other+": true","  "+other+": false"));reload();
+            var who=player(tech?"CompleteGear":"CompleteRune");var bag=who.getInventory();
+            who.performCommand("wf");click(who,4);click(who,31);click(who,20);
+            var b=block(who,x);var piece=find(who,"farmer").clone();
+            assertFalse(place(who,b,Material.BARREL,piece).isCancelled());bag.remove(piece);
+            var job=industry.stations.find(b);assertNotNull(job);assertTrue(w.done(who,"helper"));
+            var plot=b.getRelative(0,0,-2);plot.setType(Material.WHEAT,false);grow(plot);
+            use(who,plot,ItemStack.of(Material.SUNFLOWER),true);var seed=find(who,"seed_honey").clone();
+            var bed=b.getRelative(0,0,-3);assertFalse(place(who,bed,Material.WHEAT,seed).isCancelled());
+            grow(bed);use(who,bed,air(),false);
+            assertEquals("craft",Journey.current(w,who).id());assertTrue(Journey.claim(w,who,"home").contains("领取「"));
+            var hammer=b.getRelative(2,0,0);
+            if(tech){
+                var source=placeNode(who,hammer,"hammer");var in=inv(hammer);
+                in.addItem(ItemStack.of(Material.IRON_INGOT,3),ItemStack.of(Material.COAL));
+                for(int i=0;i<3;i++)industry.stations.runMachine(source,hammer);
+                assertTrue(w.done(who,"forge"));
+                for(var stack:in.getStorageContents())if(id(stack).equals("shaft"))bag.addItem(stack.clone());
+                assertEquals(3,Backpack.tagged("shaft",1).have(who));in.clear();
+                bag.setItemInOffHand(ItemStack.of(Material.IRON_AXE));who.performCommand("wf gear");click(who,24);click(who,22);
+                assertTrue(Equipment.Mod.AXE.installed(bag.getItemInOffHand()));
+            }else{
+                var lamp=b.getRelative(-1,0,0);lamp.setType(Material.LANTERN);
+                use(who,lamp,make("wand"),false);
+                for(int i=0;i<2;i++){look(who,lamp);click(who,31);}
+                assertEquals(2,Backpack.tagged("sigil",1).have(who));
+                bag.setItemInOffHand(ItemStack.of(Material.IRON_HELMET));who.performCommand("wf magic");click(who,25);click(who,20);click(who,22);
+                assertTrue(Equipment.Mod.SIGHT.installed(bag.getItemInOffHand()));
+            }
+            assertEquals("ready",Journey.current(w,who).id());assertTrue(Journey.claim(w,who,"craft").contains("领取「"));
+            var depotBlock=b.getRelative(0,0,2);
+            assertEquals(1,Backpack.vanilla(Material.BARREL,1).have(who));
+            assertEquals(tech?2:1,Backpack.tagged(tech?"shaft":"sigil",1).have(who));
+            who.performCommand("wf depot");click(who,tech?20:24);var depotItem=find(who,"depot").clone();
+            assertFalse(place(who,depotBlock,Material.BARREL,depotItem).isCancelled());bag.remove(depotItem);
+            var depot=industry.stations.find(depotBlock);var cabinet=inv(depotBlock);
+            job.store=new Production.Stock(0,System.currentTimeMillis()-job.period(w.cfg));
+            assertEquals(1,industry.stations.depots.collect(depot));assertTrue(w.done(who,"depot_delivery"));
+            if(tech){
+                var machine=b.getRelative(4,0,0);var assembler=placeNode(who,machine,"assembler");
+                assertFalse(place(who,b.getRelative(3,0,0),Material.IRON_BARS,find(who,"shaft")).isCancelled());
+                look(who,machine);click(who,33);click(who,31);click(who,20);
+                cabinet.addItem(ItemStack.of(Material.SUGAR_CANE,3));
+                industry.stations.runMachine(assembler,machine);
+                assertEquals(3,amount(cabinet,Material.PAPER));
+            }else{
+                var lamp=depotBlock.getRelative(0,1,0);lamp.setType(Material.LANTERN);
+                use(who,lamp,make("wand"),false);
+                var fire=depotBlock.getRelative(1,0,0);fire.setType(Material.CAMPFIRE);
+                var flame=(org.bukkit.block.data.Lightable)fire.getBlockData();flame.setLit(true);fire.setBlockData(flame,false);
+                look(who,depotBlock);click(who,24);cabinet.addItem(ItemStack.of(Material.COD));industry.stations.depots.pulse();
+                assertEquals(1,amount(cabinet,Material.COOKED_COD));
+            }
+            cabinet.addItem(ItemStack.of(Material.TORCH,12));look(who,depotBlock);click(who,11);
+            assertTrue(w.done(who,"ready"));assertTrue(Camp.processing(w,who));assertEquals("hunt",Journey.current(w,who).id());
+            assertTrue(Journey.claim(w,who,"ready").contains("领取「"));
+            assertTrue(bag.contains(Material.CARVED_PUMPKIN));assertTrue(bag.contains(Material.BLAST_FURNACE));
+            assertFalse(w.done(who,tech?"inscribe":"forge"));return who;
+        }finally{Files.writeString(config,original);reload();}
+    }
 }

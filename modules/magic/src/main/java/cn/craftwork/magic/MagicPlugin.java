@@ -50,6 +50,9 @@ public class MagicPlugin extends WorkshopModule implements Listener {
         }
         actions.add(new Panel.Button(22,b.getType(),"ward","守夜灯阵 · 现场检查",
             List.of("用杖标记四盏灯笼，点燃营火","拿微光杖右键营火激活","› 点击查看完整摆法"),()->core.dispatch(p,"ward")));
+        actions.add(new Panel.Button(31,org.bukkit.Material.AMETHYST_BLOCK,"garden",
+            GardenWard.base(b)?"丰壤已就绪":"丰壤 · 营火下放紫水晶块",
+            List.of("激活灯阵时，九格见方内最多十二株作物生长","› 查看摆法和作物"),()->core.dispatch(p,"ward")));
         panel.show(p,"灯阵 · 北朝上",actions);return true;
     }
     protected boolean use(Player p,Block b,ItemStack item){

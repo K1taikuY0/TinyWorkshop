@@ -43,6 +43,7 @@ final class HarvestBoss implements Listener {
     }
     private static final NamespacedKey ENCOUNTER=key("encounter");
     final Workshop plugin;
+    TowerService towers;
     final Map<UUID,Fight> fights=new HashMap<>();
     final Map<String,Long> rest=new HashMap<>();
     final Map<UUID,Long> players=new HashMap<>();
@@ -95,6 +96,7 @@ final class HarvestBoss implements Listener {
         if(kind==null||!plain(hand,kind.cost))return false;
         long now=System.currentTimeMillis();
         if(p.getWorld().getDifficulty()==Difficulty.PEACEFUL){msg(p,"和平难度下不开启首领战");return true;}
+        if(towers!=null&&(towers.find(p)!=null||towers.reserved(b.getLocation()))){msg(p,"附近正在守塔，请先结束本次活动。");return true;}
         if(fights.size()>=4||rest.getOrDefault(BlockPositions.pos(b),0L)>now||players.getOrDefault(p.getUniqueId(),0L)>now){
             tip(p,"首领还在休息，稍后再来");return true;
         }
@@ -165,7 +167,7 @@ final class HarvestBoss implements Listener {
         if(f!=null){
             Entity source=e.getDamager();
             if(source instanceof Projectile arrow&&arrow.getShooter() instanceof Entity who)source=who;
-            if(!(source instanceof Player p)||!f.near(p)){e.setCancelled(true);return;}
+            if(!(source instanceof Player p)||!f.near(p)||towers!=null&&towers.find(p)!=null){e.setCancelled(true);return;}
             f.involved.add(p.getUniqueId());
             if(System.currentTimeMillis()>=f.stun){
                 e.setDamage(e.getDamage()*.25);tip(p,"护甲很厚 · "+f.kind.hint);

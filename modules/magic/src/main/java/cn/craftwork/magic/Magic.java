@@ -93,7 +93,9 @@ final class Magic implements Listener {
         for(var b:corners)flash(b,20);
         flash(fire,30);
         if(!plugin.done(p,"ward"))msg(p,"已解锁随身工作台。生存模式拿微光杖，潜行右键空气打开。");
-        plugin.achieve(p,"ward");tip(p,"灯阵生效 · 照亮 "+n+" 人 · 30 秒后可再用");
+        plugin.achieve(p,"ward");
+        String garden=GardenWard.base(fire)?" · 催熟 "+GardenWard.bloom(plugin,p,fire)+" 株":"";
+        tip(p,"灯阵生效 · 照亮 "+n+" 人"+garden+" · 30 秒后可再用");
     }
     static boolean awake(Block b){return b.getWorld().isChunkLoaded(b.getX()>>4,b.getZ()>>4);}
     void restore(Chunk chunk){

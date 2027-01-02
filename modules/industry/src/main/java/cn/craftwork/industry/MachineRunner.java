@@ -101,6 +101,15 @@ final class MachineRunner {
         return reason;
     }
     private String charge(Stations.Node source, Inventory bin, int uses, boolean run) {
+        if(source.solar>=Solar.COST){
+            if(run){
+                source.solar-=Solar.COST;stations.dirty=true;
+                var owner=org.bukkit.Bukkit.getPlayer(source.owner);
+                var site=source.block();
+                if(owner!=null&&site!=null&&owner.getWorld().equals(site.getWorld()))stations.plugin.achieve(owner,"solar");
+            }
+            return null;
+        }
         int fuel=source.charge==0?findFuel(bin):-1;
         var cycle=Production.planCycle(source.charge,uses,fuel!=-1);
         if (cycle.isEmpty())return "蒸汽锤缺煤或木炭";

@@ -363,7 +363,7 @@ public final class IndustryCases {
             assertEquals(3,a.store.count());assertEquals(style.capacity(w.cfg),a.capacity(w.cfg));
             assertEquals(job.output(),produce(a.product,1).getType());all.add(a);
         }
-        store.save(all);var read=store.load(now);assertEquals(131,read.size());
+        store.save(all);var read=store.load(now);assertEquals(163,read.size());
         for(i=0;i<all.size();i++){
             var orig=all.get(i);var copy=read.get(i);
             assertEquals(orig.style,copy.style);assertEquals(orig.product,copy.product);assertEquals(orig.owner,copy.owner);
@@ -472,5 +472,44 @@ public final class IndustryCases {
             assertEquals(128,Backpack.vanilla(job.output(),1).have(who));assertEquals(0,a.store.count());
             assertEquals(0,industry.stations.collect(who));use(who,b,air(),true);assertEquals(Material.AIR,b.getType());
         }
+    }
+    // This MockBukkit release writes the integer power to its boolean INVERTED key.
+    // Model the two independent properties in the test fixture, using the real Paper interface.
+    static final class Sensor extends org.mockbukkit.mockbukkit.block.data.DaylightDetectorDataMock {
+        int power;
+        boolean inverted;
+        Sensor(){super(Material.DAYLIGHT_DETECTOR);}
+        @Override public int getPower(){return power;}
+        @Override public void setPower(int power){this.power=power;}
+        @Override public boolean isInverted(){return inverted;}
+        @Override public void setInverted(boolean inverted){this.inverted=inverted;}
+        @Override public Sensor clone(){var sensor=new Sensor();sensor.power=power;sensor.inverted=inverted;return sensor;}
+    }
+    public static void electricity(Path dir)throws Exception{
+        var who=server.addPlayer("Electrician");var b=world.getBlockAt(2520,70,1816);b.getChunk().load();
+        who.teleport(b.getLocation().clone().add(0,0,1));who.setGameMode(GameMode.SURVIVAL);
+        assertFalse(place(who,b,Material.BARREL,make("hammer")).isCancelled());
+        var sites=industry.stations;var a=sites.find(b);assertNotNull(a);
+        for(var face:List.of(BlockFace.NORTH,BlockFace.SOUTH)){
+            var copper=b.getRelative(face);copper.setType(Material.WAXED_WEATHERED_COPPER);
+            var detector=copper.getRelative(0,1,0);detector.setType(Material.DAYLIGHT_DETECTOR);
+            var data=new Sensor();
+            data.setInverted(false);data.setPower(face==BlockFace.NORTH?8:7);detector.setBlockData(data,false);
+        }
+        assertEquals(1,Solar.inspect(b).online());Solar.collect(sites,a,b);assertEquals(1,a.solar);
+        var bag=inv(b);bag.addItem(ItemStack.of(Material.IRON_INGOT,3),ItemStack.of(Material.COAL));
+        sites.runMachine(a,b);assertEquals(1,a.solar);assertEquals(7,a.charge);
+        Solar.collect(sites,a,b);sites.runMachine(a,b);assertEquals(0,a.solar);assertEquals(7,a.charge);
+        assertTrue(w.done(who,"solar"));bag.clear();
+        var detector=b.getRelative(BlockFace.SOUTH).getRelative(0,1,0);
+        var data=(org.bukkit.block.data.type.DaylightDetector)detector.getBlockData();
+        data.setPower(15);data.setInverted(true);detector.setBlockData(data,false);
+        assertEquals(1,Solar.inspect(b).online());
+        data.setInverted(false);detector.setBlockData(data,false);assertEquals(2,Solar.inspect(b).online());
+        for(int i=0;i<20;i++)Solar.collect(sites,a,b);
+        sites.runMachine(a,b);assertEquals(16,a.solar);
+        var store=new StationStore(dir.resolve("new.yml"));store.save(List.of(a));assertEquals(16,store.load(1000).getFirst().solar);
+        b.getRelative(BlockFace.NORTH).setType(Material.AIR);b.getRelative(BlockFace.SOUTH).setType(Material.AIR);
+        assertEquals(0,Solar.inspect(b).online());
     }
 }

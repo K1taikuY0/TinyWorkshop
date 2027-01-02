@@ -228,7 +228,7 @@ public class OfflineTest {
         assertEquals(54,top(who).getSize());
         assertTrue(displayed(who).contains("小人  制作"));assertEquals(6,Arrays.stream(top(who).getContents()).filter(i->i!=null&&!i.getType().isAir()&&i.getType()!=Material.CYAN_STAINED_GLASS_PANE&&i.getType()!=Material.BARRIER).count());
         assertTrue(displayed(who).contains("领取开局材料"));
-        assertEquals(36,guide.paths.steps().size());
+        assertEquals(38,guide.paths.steps().size());
         click(who,4);assertTrue(displayed(who).contains("确认领取"));
         press(who,31,ClickType.LEFT);press(who,31,ClickType.LEFT);ticks(1);
         assertTrue(guide.orders.started(who));assertFalse(guide.orders.start(who));
@@ -601,7 +601,7 @@ public class OfflineTest {
             assertFalse(w.done(who,tech?"inscribe":"forge"));
             // Simulate the remaining completed goals only for checking milestone availability.
             for(var goal:guide.paths.steps())if(!goal.id().equals("trade"))w.achieve(who,goal.id());
-            assertEquals(28,guide.paths.completed(who));assertTrue(guide.orders.award(who,Orders.PRIZES.getLast()));
+            assertEquals(29,guide.paths.completed(who));assertTrue(guide.orders.award(who,Orders.PRIZES.getLast()));
             assertTrue(bag.contains(Material.NAME_TAG,2));assertFalse(guide.orders.award(who,Orders.PRIZES.getLast()));
         }finally{Files.writeString(config,original);reload();}
     }
@@ -667,4 +667,48 @@ public class OfflineTest {
     }
 
     @Test @Order(102) void disablingSupplyFreezesButKeepsExistingInventory()throws Exception{SupplyCases.disabled();}
+    @Test @Order(103) void chaptersAreRetroactiveAndBothRoutesWork()throws Exception{TowerCases.eligibility();}
+    @Test @Order(104) void towerGeometryClockFaceAndBlockedSpawns()throws Exception{TowerCases.geometry();}
+    @Test @Order(105) void personalOptInAndLateOrStaleLobbyClicks()throws Exception{TowerCases.lobby();}
+    @Test @Order(106) void ordinarySoloRunCleanupBuffAndRewards()throws Exception{TowerCases.victory(false);}
+    @Test @Order(107) void weeklyHeroicDuoWithNewPlayer()throws Exception{TowerCases.victory(true);}
+    @Test @Order(108) void towerBystandersResupplyAndMissingMobs()throws Exception{TowerCases.safety();}
+    @Test @Order(109) void shanghaiWeeklyAndDailyCutovers(){MarketCases.calendar();}
+    @Test @Order(110) void communityLateJoinReloadAndRollback(@org.junit.jupiter.api.io.TempDir Path dir)throws Exception{MarketCases.project(dir);}
+    @Test @Order(111) void failedProjectWriteRefund(@org.junit.jupiter.api.io.TempDir Path dir)throws Exception{MarketCases.storageFailure(dir);}
+    @Test @Order(112) void vouchersSkillsAndDailyNoDoublePay(){MarketCases.redeem();}
+    @Test @Order(113) void solarSpendingAndStorage(@org.junit.jupiter.api.io.TempDir Path dir)throws Exception{IndustryCases.electricity(dir);}
+    @Test @Order(114) void gardenWardLimitAndCooldown()throws Exception{MagicCases.garden();}
+    @Test @Order(115) void harvestSpecializationOneInFive()throws Exception{FarmCases.harvestPerk();}
+    @Test @Order(116) void expandedTravelKitRetainsExcess()throws Exception{SupplyCases.largeKit();}
+    @Test @Order(117) void dairyHensWoolAndTraitInheritance()throws Exception{FarmCases.ranch();}
+    @Test @Order(118) void expeditionBlueprintsRetainEnchantmentsAndCooldown()throws Exception{AdventureCases.equipment();}
+    @Test @Order(119) void eightBestiaryVariantsUnlockOnce()throws Exception{AdventureCases.bestiary();}
+    @Test @Order(120) void reaperLeavesYoungAndHybridCrops()throws Exception{FarmCases.reaper();}
+    @Test @Order(121) void starterThroughTowerUsingIndustry()throws Exception{AdventureCases.finishLine(true);}
+    @Test @Order(122) void starterThroughTowerUsingMagic()throws Exception{AdventureCases.finishLine(false);}
+    @Test @Order(123) void onlyPresentAndActiveMembersGetTowerVictory(){TowerCases.liveTeamAndDeath();}
+    @Test @Order(124) void towerMaximumPartyBoundariesOutsidersAndTimeout(){TowerCases.limitAndProximity();}
+    @Test @Order(125) void workshopOneReadsOldConfigsAndRejectsInvalidTowerOptions(@org.junit.jupiter.api.io.TempDir Path dir)throws Exception{
+        var path=dir.resolve("config.yml");
+        var original=Files.readString(w.getDataFolder().toPath().resolve("config.yml"));
+        String legacy=original.replaceAll("(?m)^  (tower|market): true\\R","")
+            .replaceAll("(?s)\\ntower:\\n.*?weekly-goal: 12","");Files.writeString(path,legacy);
+        var old=Settings.load(path.toFile());assertEquals(12,old.weeklyGoal());
+        assertEquals(4,old.tower().team());assertEquals(300,old.tower().seconds());
+        assertTrue(old.on("tower"));assertTrue(old.on("market"));
+        for(var pair:List.of("normal-seals: 2","simultaneous: 3","max-team: 4","weekly-goal: 12","seconds: 300")){
+            String bad=original.replace(pair,pair.split(":")[0]+": -1");assertNotEquals(original,bad);
+            Files.writeString(path,bad);assertThrows(IllegalArgumentException.class,()->Settings.load(path.toFile()));
+        }
+        Files.writeString(path,original.replace("  boss: true","  boss: false"));
+        assertFalse(Settings.load(path.toFile()).on("tower"));
+    }
+    @Test @Order(126) void offhandJumpsDirectlyToMaterialWithoutConsumingSample(){
+        var who=server.addPlayer("RapidCrafter");ticks(2);var bag=who.getInventory();bag.clear();who.setGameMode(GameMode.SURVIVAL);
+        bag.setItemInOffHand(ItemStack.of(Material.SPRUCE_LOG));bag.addItem(ItemStack.of(Material.SPRUCE_LOG,8),ItemStack.of(Material.STICK));
+        who.performCommand("wf minions");click(who,33);click(who,20);
+        assertEquals("helper_spruce_log",id(find(who,"helper_spruce_log")));
+        assertEquals(1,bag.getItemInOffHand().getAmount());assertEquals(0,Backpack.vanilla(Material.SPRUCE_LOG,1).have(who));
+    }
 }

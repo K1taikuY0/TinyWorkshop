@@ -185,4 +185,77 @@ public final class AdventureCases {
         }finally{adventure.boss.close();}
     }
 
+    public static void equipment(){
+        var who=server.addPlayer("Armorer");ticks(2);who.setGameMode(GameMode.SURVIVAL);
+        var bag=who.getInventory();bag.clear();
+        for(var gear:ExpeditionGear.values()){
+            var item=ItemStack.of(gear.icon);
+            item.editMeta(org.bukkit.inventory.meta.Damageable.class,m->{
+                m.setDamage(18);m.customName(net.kyori.adventure.text.Component.text("老装备"));
+            });
+            item.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.UNBREAKING,2);bag.setItemInOffHand(item);
+            var part=gear==ExpeditionGear.HUNTER?"shaft":"sigil";bag.addItem(make(part,2));
+            gear.install(w,who,part,item.clone());assertFalse(gear.installed(bag.getItemInOffHand()));
+            w.achieve(who,gear.event);
+            gear.install(w,who,part,ItemStack.of(gear.icon));assertFalse(gear.installed(bag.getItemInOffHand()));
+            who.performCommand("wf armory");click(who,19+gear.ordinal());click(who,part.equals("shaft")?20:24);
+            var upgraded=bag.getItemInOffHand();assertTrue(gear.installed(upgraded));
+            assertEquals(18,((org.bukkit.inventory.meta.Damageable)upgraded.getItemMeta()).getDamage());
+            assertEquals(2,upgraded.getEnchantmentLevel(org.bukkit.enchantments.Enchantment.UNBREAKING));
+            assertEquals(item.getItemMeta().customName(),upgraded.getItemMeta().customName());
+            gear.install(w,who,part,upgraded.clone());assertEquals(1,Backpack.tagged(part,1).have(who));
+            if(gear==ExpeditionGear.HEART)bag.setChestplate(upgraded);
+            bag.remove(make(part));
+        }
+        long now=System.currentTimeMillis();who.setHealth(9);
+        assertFalse(RelicGear.rescue(w,who,10,now));assertFalse(RelicGear.rescue(w,who,1,now));
+        assertTrue(RelicGear.rescue(w,who,4,now));assertFalse(RelicGear.rescue(w,who,5,now+1000));
+        assertTrue(RelicGear.rescue(w,who,4,now+120000));
+        int[] origin={12,70,10};
+        assertFalse(RelicGear.far(origin,new Location(world,22.49,70,10.5)));
+        assertTrue(RelicGear.far(origin,new Location(world,22.5,70,10.5)));
+    }
+    public static void bestiary(){
+        var who=server.addPlayer("Naturalist");who.setGameMode(GameMode.SURVIVAL);
+        var listener=new WildEncounters(w);var pos=new Location(world,2480,76,2140);pos.getChunk().load();who.teleport(pos);
+        for(var t:WildEncounters.Type.values()){
+            var mob=(Monster)world.spawnEntity(pos,t.source);
+            mob.getPersistentDataContainer().set(key("wild_kind"),PersistentDataType.STRING,t.name());
+            mob.setKiller(who);
+            var src=new org.mockbukkit.mockbukkit.damage.DamageSourceMock(org.bukkit.damage.DamageType.PLAYER_ATTACK,who,who,pos);
+            var event=new EntityDeathEvent(mob,src,new ArrayList<>());listener.loot(event);
+            assertEquals(1,event.getDrops().size());assertEquals(t.loot,event.getDrops().getFirst().getType());
+            assertEquals(1,WildEncounters.defeated(who,t));
+            listener.loot(new EntityDeathEvent(mob,src,new ArrayList<>()));
+            assertEquals(2,WildEncounters.defeated(who,t));mob.remove();
+        }
+        assertEquals(8,WildEncounters.seen(who));assertTrue(w.done(who,"hunter"));assertTrue(w.done(who,"bestiary"));
+        assertEquals(8,Guild.balance(who));who.performCommand("wf wild");click(who,29);
+        assertTrue(label(top(who).getItem(25)).contains("月影旅人"));
+    }
+    public static void finishLine(boolean tech)throws Exception{
+        var who=SupplyCases.playThrough(tech);var svc=adventure.towers;int x=tech?3800:3896;
+        try{
+            var a=summon(who,HarvestBoss.Kind.PUMPKIN,x);win(who,a);
+            assertEquals(1,Journey.seals(w,who));adventure.boss.players.remove(who.getUniqueId());
+            var h=summon(who,HarvestBoss.Kind.FORGE,x+32);win(who,h);
+            assertEquals("tower",Journey.current(w,who).id());assertEquals(5,Camp.slots(w,who));
+            assertTrue(Journey.claim(w,who,"hunt").contains("领取「"));assertTrue(who.getInventory().contains(Material.BELL));
+            who.performCommand("wf next");assertTrue(displayed(who).contains("俯视图"));
+            var site=TowerCases.site(x);who.teleport(site.center.clone());
+            use(who,site.bell,GuidePlugin.compass(),false);click(who,20);click(who,20);
+            var party=svc.find(who);assertNotNull(party);assertTrue(party.running());
+            long now=System.currentTimeMillis();var battle=party.battle;
+            for(int i=0;i<3;i++){
+                svc.pulse(now+=4500);svc.pulse(now+=2600);
+                int light=battle.rules.side();assertTrue(light>=0);
+                who.teleport(site.lamp(light));svc.pulse(now+=500);TowerCases.kill(battle,who);
+                who.teleport(site.center.clone());svc.pulse(now+=500);
+            }
+            assertTrue(w.done(who,"tower"));assertNull(Journey.current(w,who));
+            assertTrue(Journey.claim(w,who,"tower").contains("领取「"));
+            assertTrue(Journey.chapters(w,who).stream().allMatch(c->c.claimed(who)));
+            assertEquals(25,Guild.balance(who));assertTrue(who.getInventory().contains(Material.DIAMOND,2));
+        }finally{svc.close();adventure.boss.close();}
+    }
 }

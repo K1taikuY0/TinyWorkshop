@@ -33,7 +33,7 @@ public final class GuideCases {
                 if(job.advanced())special++;count++;
             }
         }
-        assertEquals(48,count);assertEquals(13,special);
+        assertEquals(60,count);assertEquals(17,special);
     }
     public static void materials(){
         var who=server.addPlayer("FullStorage");ticks(2);

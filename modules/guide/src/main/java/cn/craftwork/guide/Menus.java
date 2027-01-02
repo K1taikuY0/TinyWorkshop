@@ -18,8 +18,10 @@ final class Menus {
     private final Orders jobs;
     final HelperDesk desk;
     final CampPages camp;
+    final JourneyPages journey;
     Menus(GuidePlugin guide,Workshop core,Paths paths,Orders jobs){
         this.guide=guide;this.core=core;this.paths=paths;this.jobs=jobs;this.desk=new HelperDesk(core,this);this.camp=new CampPages(core,this);
+        journey=new JourneyPages(core,this,paths);
     }
     Screen page(Player p,String title,Runnable back){
         var s=new Screen(guide,p,title);
@@ -29,6 +31,9 @@ final class Menus {
     }
     private void next(Player p,Screen s,int slot){
         var n=paths.next(p);
+        if(journey.towerNext(p)){
+            s.button(slot,Material.BELL,"tower","下一步 · 守住灯塔",GOLD,()->core.dispatch(p,"tower"),"先领讨伐奖励，再按图搭建");return;
+        }
         if(n==null){
             if(paths.steps().isEmpty()){s.nav(slot,Material.CLOCK,"waiting","玩法暂未开放",null,"请联系服主确认模块设置");return;}
             s.nav(slot,Material.NETHER_STAR,"complete","本期目标已完成",()->awards(p),"› 查看里程碑奖励");return;
@@ -52,10 +57,14 @@ final class Menus {
             s.head("初次来到工坊？先领材料，再选一个小人。","拿指南针对准工位、农田或空锅，可直接操作。");
             s.button(4,Material.BUNDLE,"starter","领取开局材料",GREEN,()->starter(p),"每人一次 · 点击查看内容");
         }else{
-            if(n!=null)s.head("下一步 · "+n.title(),n.first()+"，"+n.second());
+            var chapters=Journey.chapters(core,p);
+            if(!chapters.isEmpty()&&!p.getPersistentDataContainer().has(key("tracked_goal"))){
+                s.head(journey.line(p),journey.towerNext(p)?"领讨伐奖励，按图放钟和四盏灯。":n==null?"查看任务面板，领取奖励或参与共建。":"下一步 · "+n.title()+"　"+n.first());
+            }else if(n!=null)s.head("下一步 · "+n.title(),n.first()+"，"+n.second());
             else s.head(paths.steps().isEmpty()?"当前没有启用玩法":"所选路线已完成，可以自由探索。");
             long awards=Orders.PRIZES.stream().filter(a->a.need()<=total&&!a.taken(p)).count();
-            String label=awards==0?"任务与委托":"任务 · 可领奖 "+awards+" 份";
+            awards+=chapters.stream().filter(c->c.available(p)).count();
+            String label=awards==0?"任务 · 主线与委托":"任务 · 可领奖 "+awards+" 份";
             s.button(4,Material.COMPASS,"tasks",label,GOLD,()->tasks(p),n==null?"每日委托与奖励":"下一步 · "+n.title());
         }
         String[] tips={"制作 · 收货","种田 · 做饭","机器 · 工具","灯阵 · 装备","怪物 · 首领"};
@@ -71,9 +80,13 @@ final class Menus {
     void tasks(Player p){
         var s=page(p,"任务与委托",()->home(p));
         var n=paths.next(p);
-        s.head(n==null?"当前路线已全部完成":"推荐 · "+n.title(),
-            n==null?"试试收集其他种类的小人。":n.first()+"，"+n.second());
+        s.head(journey.towerNext(p)?"守塔已开放":n==null?"当前路线已全部完成":"推荐 · "+n.title(),
+            journey.towerNext(p)?"领讨伐奖励，拿指南针点钟开战。":n==null?"试试收集其他种类的小人。":n.first()+"，"+n.second());
         if(!jobs.started(p)&&!paths.steps().isEmpty())s.nav(4,Material.BUNDLE,"starter","领取开局材料",()->starter(p));
+        var chapters=Journey.chapters(core,p);
+        long gifts=chapters.stream().filter(c->c.available(p)).count();
+        if(!chapters.isEmpty())s.button(10,Material.MAP,"journey",gifts>0?"旅程 · 可领 "+gifts+" 份":"旅程 · 长明灯塔",GOLD,()->journey.show(p),journey.line(p));
+        if(core.on("market"))s.nav(12,Material.EMERALD,"market","集市 · "+Guild.balance(p)+" 券",()->core.dispatch(p,"market"),"每周共建 · 补给 · 个人专长");
         next(p,s,20);
         s.nav(22,Material.EMERALD,"orders","每日委托 · "+jobs.remaining(p)+" 单",()->orders(p));
         s.nav(24,Material.EXPERIENCE_BOTTLE,"awards","里程碑奖励",()->awards(p));
@@ -110,15 +123,17 @@ final class Menus {
                     s.nav(19,Material.SUNFLOWER,"crops","杂交 · 六种收成",()->crops(p));
                     s.nav(21,Material.CAULDRON,"cook","料理与效果",()->food(p));
                     s.nav(29,Material.FISHING_ROD,"fish","钓鱼与水产",()->camp.fishing(p));
+                    s.nav(33,Material.GOLDEN_HOE,"reaper","垄作锄 · 九格收割",()->armory(p));
                     s.nav(23,Material.IRON_HOE,"hoe","原版作物补种",()->replant(p));
                 }
-                if(core.on("animals"))s.nav(25,Material.CARROT,"pig","养猪与特长",()->step(p,paths.byId("pig")));
+                if(core.on("animals"))s.nav(25,Material.CARROT,"pasture","牧场 · 四种动物",()->ranch(p));
             }
             case "industry"->{
                 s.nav(19,Material.IRON_BARS,"line","生产线摆法",()->line(p));
                 s.nav(21,Material.CRAFTING_TABLE,"recipes","工业配方",()->industrialRecipes(p));
                 s.nav(23,Material.IRON_PICKAXE,"gear","机械工具",()->equipment(p,false));
                 stationLink(p,s,25);
+                s.nav(33,Material.DAYLIGHT_DETECTOR,"solar","日光发电",()->solar(p));
                 if(core.on("supply"))s.nav(29,Material.BARREL,"supply_line","接入补给柜",()->camp.line(p));
             }
             case "magic"->{
@@ -134,6 +149,8 @@ final class Menus {
                 if(core.on("mining"))s.nav(19,Material.IRON_PICKAXE,"prospect","寻脉镐",()->step(p,paths.byId("prospect")));
                 if(core.on("wild"))s.nav(21,Material.SPIDER_EYE,"wild","野外怪物",()->core.dispatch(p,"wild"));
                 if(core.on("boss"))s.nav(23,Material.CARVED_PUMPKIN,"boss","首领与战利品",()->bosses(p));
+                if(core.on("tower")||core.on("wild"))s.nav(33,Material.ANVIL,"armory","远征装备",()->armory(p));
+                if(core.on("tower"))s.nav(29,Material.BELL,"tower","灯塔 · 组队守卫",()->core.dispatch(p,"tower"));
                 if(core.on("gates"))s.nav(25,Material.LODESTONE,"gates","界门与返程",()->gates(p));
             }
         }
@@ -174,6 +191,7 @@ final class Menus {
         switch(g.id()){
             case "helper","enhance"->s.nav(33,Material.BARREL,"minions","进入小人制作",()->desk.catalog(p));
             case "depot_delivery","ready"->s.nav(33,Material.BARREL,"depot","制作补给柜",()->camp.depot(p));
+            case "solar"->s.nav(33,Material.DAYLIGHT_DETECTOR,"solar","日光发电",()->solar(p));
             case "linked_batch"->s.nav(33,Material.PISTON,"supply_line","查看接线",()->camp.line(p));
             case "stove"->s.nav(33,Material.CAMPFIRE,"stove_guide","萤火灶摆法",()->camp.stove(p));
             case "field_meal"->s.nav(33,Material.COOKED_COD,"field_meals","查看远行食谱",()->camp.meals(p));
@@ -182,6 +200,7 @@ final class Menus {
             case "compact"->s.nav(33,Material.CHEST,"pack","背包压块",()->pack(p));
             case "replant"->s.nav(33,Material.IRON_HOE,"hoe","补种说明",()->replant(p));
             case "tool","wear"->s.nav(33,g.icon(),"gear","进入装备改装",()->equipment(p,g.id().equals("wear")));
+            case "bloom"->s.nav(33,Material.AMETHYST_BLOCK,"ward","查看守夜灯阵",()->ward(p));
             case "inscribe"->s.nav(33,g.icon(),"sigil","印记做法",()->sigil(p));
             default->addLaneLink(p,s,g);
         }
@@ -289,7 +308,7 @@ final class Menus {
     }
     void products(Player p){
         var s=page(p,"装配机产品",()->line(p)).head("指南针对装配机右键，选择产品后放入原料。",
-            "每 "+core.cfg.cycle()+" 秒消耗 1 次蒸汽，成品放回原料所在的桶。",
+            "每 "+core.cfg.cycle()+" 秒用 2 点电或 1 次蒸汽，成品回到原料桶。",
             "日用品可设 24、48、96 上限，整批装不下就停。");
         int slot=19;
         for(var plan:Assembly.values())
@@ -302,6 +321,8 @@ final class Menus {
             "与营火同一高度，中间留一格","四盏都要用微光杖标记");
         for(int slot:new int[]{13,21,23,31})s.button(slot,Material.GRAY_STAINED_GLASS_PANE,"blank","间隔一格",GRAY,null);
         s.button(22,Material.CAMPFIRE,"ward","点燃的营火",GOLD,null,"拿微光杖右键营火","八格内队友获得夜视和恢复");
+        s.nav(17,Material.AMETHYST_BLOCK,"garden","丰壤 · 营火下放紫水晶块",null,
+            "激活时九格见方内任选最多十二株生长","小麦、新品种、胡萝卜、马铃薯、甜菜、瓜茎和甜浆果");
         s.nav(35,Material.CRAFTING_TABLE,"portable","首次激活 · 随身工作台",null,"生存模式，微光杖潜行右键空气。");
         s.nav(47,Material.BLAZE_ROD,"recipe_wand","查看微光杖配方",()->recipe(p,"wand",()->ward(p)));s.open(p);
     }
@@ -382,16 +403,17 @@ final class Menus {
             s.button(20+o.slot()*2,o.icon(),"order_"+o.slot(),o.title(),done?GRAY:missing>0?GOLD:GREEN,
                 done?null:()->check(p,o),
                 done?"✓ 今日已交付":missing>0?"缺 "+missing+" 份":"✓ 材料已齐",
-                "报酬 · 绿宝石 × "+o.pay(),done?null:"› 查看交付明细");
+                "报酬 · 绿宝石 × "+o.pay()+(core.on("market")?" · 工坊券 × "+(o.slot()+1):""),done?null:"› 查看交付明细");
         }
         if(core.on("farm"))s.nav(31,Material.WHEAT_SEEDS,"crops","查杂交",()->crops(p));
+        if(core.on("market"))s.nav(33,Material.GOLD_NUGGET,"market","集市 · "+Guild.balance(p)+" 券",()->core.dispatch(p,"market"));
         s.open(p);
     }
     private void check(Player p,Orders.Order order){
         var s=page(p,"确认交付",()->orders(p));
         s.nav(20,order.icon(),"order_"+order.slot(),"交出 · "+order.title(),null,
             "背包数量 "+order.have(p),order.crop().isEmpty()?"只收普通原料":"只收原始收成");
-        s.nav(24,Material.EMERALD,"orders","获得 · 绿宝石 × "+order.pay(),null,"收不下时不会扣料");
+        s.nav(24,Material.EMERALD,"orders","获得 · 绿宝石 × "+order.pay()+(core.on("market")?" · 工坊券 × "+(order.slot()+1):""),null,"收不下时不会扣料");
         s.nav(30,Material.RED_DYE,"cancel","取消",()->orders(p));
         s.button(32,Material.LIME_DYE,"confirm","确认交货",GREEN,()->{jobs.submit(p,order);orders(p);},
             "仅当日有效 · 每单一次");
@@ -412,7 +434,7 @@ final class Menus {
     }
     void bosses(Player p){
         var s=page(p,"首领与战利品",()->lane(p,"adventure"));
-        s.nav(4,Material.IRON_SWORD,"boss","平地留出五格空地",null,
+        s.nav(4,Material.IRON_SWORD,"boss","首胜 "+Journey.seals(core,p)+"/4 · 平地留出五格空地",null,
             "潜行右键召唤 · 朋友出手即可加入","每场 "+core.cfg.timeout()+" 秒 · 参战者各自结算","› 点头像追踪挑战");
         if(core.on("wild"))s.nav(40,Material.SPIDER_EYE,"wild","野外怪物图鉴",()->core.dispatch(p,"wild"));
         if(p.getPersistentDataContainer().has(TROPHY))
@@ -426,7 +448,7 @@ final class Menus {
                 case "grove_boss"->"plume";
                 default->"shell";
             };
-            s.button(slot,goal.icon(),"goal_"+goal.id(),goal.title(),GOLD,()->step(p,goal),
+            s.button(slot,goal.icon(),"goal_"+goal.id(),(paths.done(p,goal)?"✓ ":"")+goal.title(),paths.done(p,goal)?GREEN:GOLD,()->step(p,goal),
                 goal.first(),goal.second(),paths.done(p,goal)?"✓ 已首胜":goal.reward());
             s.nav(slot+9,make(reward).getType(),"reward_"+reward,"首胜 · "+name(reward),null,
                 switch(reward){
@@ -560,5 +582,65 @@ final class Menus {
         var s=page(p,"原版作物补种",()->lane(p,"farm"));
         s.nav(20,Material.IRON_HOE,"hoe","用任意锄头打掉成熟作物",null,"自动从掉落物中留下 1 份种子原地补种","小麦、胡萝卜、马铃薯、甜菜根、下界疣");
         s.nav(24,Material.WHEAT_SEEDS,"clear","潜行收获可清空田地",null,"新品种仍然空手右键采收。");s.open(p);
+    }
+    void solar(Player p){
+        var s=page(p,"日光发电 · 侧视",()->lane(p,"industry")).grid();
+        s.head("正向信号至少 8，铜块与蒸汽锤水平相邻。","每 "+core.cfg.cycle()+" 秒每面充 1 点，最多两面。");
+        s.nav(12,Material.DAYLIGHT_DETECTOR,"solar_top","阳光探测器",null,"朝天放置，保持普通模式");
+        s.nav(21,Material.COPPER_BLOCK,"solar_base","铜块",null,"完整铜块，氧化或涂蜡都可用");
+        s.nav(22,Material.BARREL,"recipe_hammer","蒸汽锤",()->recipe(p,"hammer",()->solar(p)),"› 点击看配方");
+        s.nav(23,Material.IRON_BARS,"shaft","机械主轴",null,"装配机接在主轴另一端");
+        s.nav(24,Material.BARREL,"recipe_assembler","装配机",()->recipe(p,"assembler",()->solar(p)));
+        s.nav(31,Material.REDSTONE,"battery","储能上限 16 点",null,"每次消耗 2 点，锤与相连装配机共用","缺电自动烧煤或木炭，区块卸载时暂停");
+        s.nav(40,Material.PISTON,"line","查看基础生产线",()->line(p));
+        s.open(p);
+    }
+    void ranch(Player p){
+        var s=page(p,"牧场 · 特长遗传",()->lane(p,"farm")).columns(1);
+        s.head("按原版方式繁殖，幼崽保留父母双方的特长。","工坊指南针点动物查看或照料。随铃可用钟领路。");
+        s.nav(19,Material.CARROT,"pig","猪 · 寻菌",null,"拿钟右键可提示七格内的蘑菇位置");
+        s.nav(21,Material.MILK_BUCKET,"care_dairy","牛 · 奶香",null,"一份小麦和空桶换牛奶桶与四块饼干");
+        s.nav(23,Material.WHITE_WOOL,"care_wool","羊 · 厚绒",null,"一份小麦换两块同色羊毛");
+        s.nav(25,Material.FEATHER,"care_hen","鸡 · 拾羽",null,"小麦种子换一枚鸡蛋与两根羽毛");
+        s.nav(29,Material.CLOCK,"care_time","牛羊鸡成年后，每只每十分钟可照料一次",null);
+        s.nav(31,Material.CARROT,"goal_pig","查看养猪目标",()->step(p,paths.byId("pig")));
+        s.open(p);
+    }
+    void armory(Player p){
+        var s=page(p,"远征装备",()->home(p)).columns(1);
+        s.head("把要改装的装备放在副手，保留耐久、名字与附魔。","学会图纸后任选一种现有材料改装。");
+        int slot=19;
+        for(var item:ExpeditionGear.values())if(core.on(item.feature)){
+            String state=item.installed(p.getInventory().getItemInOffHand())?"已改装":item.unlocked(core,p)?"已解锁":"查看条件";
+            s.nav(slot++,item.icon,"armory_"+item.code(),item.title+"  ·  "+state,()->blueprint(p,item),item.first,item.second);
+        }
+        if(slot==19)s.head("装备玩法暂未开放。");
+        s.open(p);
+    }
+    void blueprint(Player p,ExpeditionGear item){
+        var s=page(p,item.title,()->armory(p)).columns(1);
+        var hand=p.getInventory().getItemInOffHand().clone();
+        s.head(item.first,item.second);
+        if(!item.unlocked(core,p)){
+            s.nav(20,item.icon,"require_"+item.code(),"解锁 · "+item.requirement,()->{
+                switch(item){
+                    case REAPER->replant(p);
+                    case HUNTER->core.dispatch(p,"wild");
+                    case HEART->core.dispatch(p,"tower");
+                }
+            });
+        }else if(!item.fits(hand)||item.installed(hand)){
+            s.nav(20,item.icon,"preview_"+item.code(),item.installed(hand)?"这件装备已经改装":"请把"+item.target+"放在副手",null);
+        }else{
+            int i=0;
+            for(String part:List.of("shaft","sigil","IRON_INGOT"))if(ExpeditionGear.choice(core,part)){
+                var cost=ExpeditionGear.cost(part);int held=cost.have(p);
+                var icon=part.equals("IRON_INGOT")?Material.IRON_INGOT:make(part).getType();
+                String message=name(part)+" × "+cost.count()+" · 已有 "+held;
+                s.nav(20+i++*4,icon,"upgrade_"+part.toLowerCase(Locale.ROOT),held>=cost.count()?"确认改装 · "+message:message,
+                    held<cost.count()?null:()->{msg(p,item.install(core,p,part,hand));blueprint(p,item);});
+            }
+        }
+        s.open(p);
     }
 }

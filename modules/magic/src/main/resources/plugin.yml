@@ -1,5 +1,5 @@
 name: WorkshopMagic
 main: cn.craftwork.magic.MagicPlugin
-version: '0.4.0'
+version: '1.0.0'
 api-version: '26.3'
 depend: [TinyWorkshop]

@@ -22,9 +22,11 @@ public class GuidePlugin extends WorkshopModule implements Listener,Panel {
     void present(Player p,Screen s){pages.show(p,s);}
     public Paths paths;
     public Orders orders;
-    @Override public Set<String> features(){return Set.of("guide");}
+    Market market;
+    @Override public Set<String> features(){return Set.of("guide","market");}
     @Override protected void start(){
         paths=new Paths(core);orders=new Orders(core,paths);menus=new Menus(this,core,paths,orders);
+        market=new Market(core,menus,core.getDataFolder().toPath());
         pages=new DialogPages(this);pages.prepare();listen(pages);listen(this);
         for(Player p:Bukkit.getOnlinePlayers())later(p);
     }
@@ -33,12 +35,13 @@ public class GuidePlugin extends WorkshopModule implements Listener,Panel {
     }
     @Override protected void stop(){closeAll();waiting.clear();}
     @Override protected void settingsChanged(Settings previous){
-        closeAll();
+        closeAll();market=new Market(core,menus,core.getDataFolder().toPath());
         for(Player p:Bukkit.getOnlinePlayers())later(p);
     }
     private void closeAll(){
         for(Player p:Bukkit.getOnlinePlayers())close(p);
     }
+    @Override public void dismiss(Player p){close(p);}
     private void close(Player p){
         var top=p.getOpenInventory().getTopInventory();
         if(top!=null&&top.getHolder() instanceof Screen s&&s.source==this)p.closeInventory();
@@ -153,7 +156,8 @@ public class GuidePlugin extends WorkshopModule implements Listener,Panel {
     @Override public void show(Player p,String title,List<Panel.Button> buttons){
         if(!available(p))return;
         var screen=menus.page(p,title,()->menus.home(p));
-        if(buttons.stream().anyMatch(b->b.model().equals("missing")||b.model().equals("ward")&&b.slot()==22))screen.grid();
+        if(buttons.stream().anyMatch(b->b.model().equals("missing")||b.model().equals("tower_center")||b.model().equals("ward")&&b.slot()==22))screen.grid();
+        if(buttons.stream().anyMatch(b->b.model().startsWith("tower_")||b.model().startsWith("care_")))screen.columns(1);
         if(buttons.stream().anyMatch(b->b.model().equals("buy")||b.model().startsWith("meal_")||b.model().startsWith("plan_")||b.model().equals("install")))screen.columns(1);
         for(var b:buttons){
             String label=b.title();
@@ -172,17 +176,32 @@ public class GuidePlugin extends WorkshopModule implements Listener,Panel {
             (Orders.PRIZES.stream().anyMatch(a->a.need()==n&&!a.taken(p))?"  ·  面板里有奖励可领":"  ·  右键指南针看下一步"));
     }
     @Override protected boolean command(CommandSender sender,String act,String[] args){
+        if(!(sender instanceof Player)&&Set.of("journey","market","armory","ranch","solar").contains(act)){
+            msg(sender,switch(act){
+                case "journey"->"安家 → 立业 → 备战 → 讨伐 → 长明 · 工业或魔法任选";
+                case "market"->!core.on("market")?"共建已关闭":market.projects.state()==null?"共建记录暂停":
+                    "共建 · "+market.projects.state().plan().title()+" · 已交 "+market.projects.state().total()+" 批 · 目标 "+core.cfg.weeklyGoal();
+                case "armory"->"垄作锄、巡猎弓、守心胸甲 · 副手装备配主轴或印记";
+                case "ranch"->"猪牛羊鸡可遗传特长 · 指南针右键照料";
+                default->"阳光探测器置于蒸汽锤旁的铜块上 · 信号达到 8 时充电";
+            });return true;
+        }
         if(!(sender instanceof Player p)||!Set.of("","menu","next","start","compass","books","stations","collect",
-            "camp","depot","orders","recipes","crops","gates","ward","bosses","farm","industry","layout","tasks","minions","pack","gear","sigil","helpers","magic","boss","mine","awards").contains(act))return false;
+            "camp","ranch","armory","solar","journey","market","depot","orders","recipes","crops","gates","ward","bosses","farm","industry","layout","tasks","minions","pack","gear","sigil","helpers","magic","boss","mine","awards").contains(act))return false;
         if(!available(p)){msg(p,"请在已开启工坊的世界以非旁观模式使用。");return true;}
         switch(act){
             case "books","compass"->issue(p,true);
             case "start"->menus.starter(p);
-            case "next"->menus.step(p,paths.next(p));
+            case "next"->{if(menus.journey.towerNext(p))core.dispatch(p,"tower");else menus.step(p,paths.next(p));}
             case "layout"->{msg(p,pages.toggle(p)?"本次登录使用精简格子面板":"本次登录优先使用文字面板");menus.home(p);}
             case "camp"->{if(core.on("supply")&&core.on("helpers"))menus.camp.progress(p);else menus.home(p);}
             case "depot"->{if(core.on("supply"))menus.camp.depot(p);else menus.home(p);}
             case "tasks"->menus.tasks(p);
+            case "journey"->menus.journey.show(p);
+            case "market"->market.page(p);
+            case "armory"->menus.armory(p);
+            case "ranch"->{if(core.on("animals"))menus.ranch(p);else menus.home(p);}
+            case "solar"->{if(core.on("industry"))menus.solar(p);else menus.home(p);}
             case "minions"->{if(core.on("helpers"))menus.desk.catalog(p);else menus.home(p);}
             case "pack"->menus.pack(p);
             case "gear"->menus.equipment(p, false);

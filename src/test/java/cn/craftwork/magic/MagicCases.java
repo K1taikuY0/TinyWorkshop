@@ -115,4 +115,31 @@ public final class MagicCases {
         Spellcraft.effect(who,PotionEffectType.SPEED,70);
         assertEquals(2,who.getPotionEffect(PotionEffectType.SPEED).getAmplifier());
     }
+    public static void garden(){
+        var owner=server.addPlayer("Orchard");owner.setGameMode(GameMode.SURVIVAL);
+        var fire=world.getBlockAt(2760,70,1816);fire.getChunk().load();
+        fire.setType(Material.CAMPFIRE);var light=(org.bukkit.block.data.Lightable)fire.getBlockData();
+        light.setLit(true);fire.setBlockData(light);owner.teleport(fire.getLocation().clone().add(1,0,1));
+        for(var face:BlockPositions.HORIZONTAL){
+            var lamp=fire.getRelative(face,2);lamp.setType(Material.LANTERN);use(owner,lamp,make("wand"),false);
+        }
+        var plants=new ArrayList<Block>();
+        for(int i=-4;i<=4;i++)for(int j:new int[]{-3,3}){
+            var bed=fire.getRelative(i,0,j);bed.setType(Material.CARROTS,false);
+            var age=(Ageable)bed.getBlockData();age.setAge(1);bed.setBlockData(age,false);plants.add(bed);
+        }
+        var far=fire.getRelative(5,0,0);far.setType(Material.BEETROOTS,false);
+        var age=((Ageable)far.getBlockData()).getAge();
+        assertEquals(0,GardenWard.bloom(w,owner,fire));fire.getRelative(0,-1,0).setType(Material.AMETHYST_BLOCK,false);
+        var example=plants.getFirst();
+        assertTrue(world.isChunkLoaded(example.getX()>>4,example.getZ()>>4));
+        assertEquals(1,((Ageable)example.getBlockData()).getAge());
+        assertEquals(Material.CARROTS,example.getState().getType());
+        use(owner,fire,make("wand"),false);assertTrue(w.done(owner,"ward"));assertTrue(GardenWard.base(fire));
+        assertEquals(12,plants.stream().filter(b->((Ageable)b.getBlockData()).getAge()==2).count());
+        assertTrue(w.done(owner,"bloom"));
+        use(owner,fire,make("wand"),false);
+        assertEquals(30,plants.stream().mapToInt(b->((Ageable)b.getBlockData()).getAge()).sum());
+        assertEquals(age,((Ageable)far.getBlockData()).getAge());
+    }
 }
